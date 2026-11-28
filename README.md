@@ -12,6 +12,8 @@ features live in editor-independent libraries; Visual Studio uses them directly 
 
 [日本語の説明](#日本語)
 
+![avaloniavs in Visual Studio 2026: XAML editor, live preview, Avalonia Toolbox and Outline](docs/images/overview.png)
+
 ## Features
 
 - **Live preview** next to the XAML, updated as you type; pointer input is forwarded to the application.
@@ -28,6 +30,17 @@ features live in editor-independent libraries; Visual Studio uses them directly 
 - Document outline, breadcrumbs, toolbox, style indicators, colour swatches, colour schemes for XAML.
 - Snippets, item templates (Window, UserControl, TemplatedControl, Styles, ResourceDictionary, converters) and
   `dotnet new` project templates.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Completion for properties and events](docs/images/completion.png) | ![Quick info showing the Grid cell of an element](docs/images/quick-info-grid.png) |
+| Completion: properties, attached properties and events with their types | Quick info: the Grid cell an element is placed in |
+| ![XAML error: the preview keeps the last good result and links to the line](docs/images/xaml-error.png) | ![Dark theme variant at a small phone size](docs/images/dark-phone.png) |
+| XAML errors: squiggles, and the preview keeps the last good result with a link to the line | Theme variant and device form factor (Dark, small phone) |
+
+Screenshots: Visual Studio 2026 (Japanese UI) with `samples/SampleApp`.
 
 ## Requirements
 
@@ -92,6 +105,7 @@ Avalonia UI 向けの非公式な XAML プレビューアー兼編集支援ツ�
 - **主な機能**: ライブプレビュー、プレビューと XAML の相互移動（Ctrl+クリック）、プレビュー上での配置・移動・
   サイズ変更、補完、診断とクイックフィックス、リファクタリング、アウトライン、ツールボックス、配色スキーム、
   スニペット、テンプレート。
+- 画面の例は上の [Screenshots](#screenshots) を参照してください（Visual Studio 2026 日本語版）。
 - 管理された PC（AppLocker など）で使う場合は [docs/ENTERPRISE.md](docs/ENTERPRISE.md) を参照してください。
 
 AvaloniaUI OÜ とは関係のない非公式のプロジェクトです。初期版（0.1.x）のため、不具合があり得ます。
