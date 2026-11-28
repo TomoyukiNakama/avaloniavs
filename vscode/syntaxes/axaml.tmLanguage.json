@@ -1,0 +1,6 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Avalonia XAML",
+  "scopeName": "text.xml.axaml",
+  "patterns": [{ "include": "text.xml" }]
+}

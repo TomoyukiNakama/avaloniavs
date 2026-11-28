@@ -1,0 +1,40 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:SampleApp.ViewModels"
+             xmlns:controls="using:SampleApp.Controls"
+             mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="300"
+             x:Class="SampleApp.Views.DemoView"
+             x:DataType="vm:MainViewModel">
+  <Design.DataContext>
+    <vm:MainViewModel />
+  </Design.DataContext>
+  <UserControl.Resources>
+    <SolidColorBrush x:Key="AccentBrush" Color="SteelBlue" />
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button:pointerover">
+      <Setter Property="Opacity" Value="0.8" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*" Margin="16" RowSpacing="8">
+    <TextBlock Classes="title" Text="{Binding Title}" />
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="{Binding Person.Name}" VerticalAlignment="Center" />
+      <controls:Badge Text="{Binding Count}" />
+      <Button x:Name="OkButton" Content="OK" Click="OkButton_Click" />
+    </StackPanel>
+    <ListBox Grid.Row="2" ItemsSource="{Binding People}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:PersonViewModel">
+          <TextBlock Text="{Binding Name}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </Grid>
+</UserControl>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CodeSnippets xmlns="http://schemas.microsoft.com/VisualStudio/2005/CodeSnippet">
+  <CodeSnippet Format="1.0.0">
+    <Header>
+      <Title>Avalonia styled property</Title>
+      <Shortcut>styledProperty</Shortcut>
+      <Description>Declares an Avalonia StyledProperty with its CLR wrapper.</Description>
+      <Author>avaloniavs (ported from AvaloniaRider)</Author>
+      <SnippetTypes>
+        <SnippetType>Expansion</SnippetType>
+      </SnippetTypes>
+    </Header>
+    <Snippet>
+      <Imports>
+        <Import>
+          <Namespace>Avalonia</Namespace>
+        </Import>
+      </Imports>
+      <Declarations>
+        <Literal>
+          <ID>propertyType</ID>
+          <ToolTip>Property type</ToolTip>
+          <Default>string</Default>
+        </Literal>
+        <Literal>
+          <ID>propertyName</ID>
+          <ToolTip>Property name</ToolTip>
+          <Default>MyProperty</Default>
+        </Literal>
+        <Literal Editable="false">
+          <ID>containingType</ID>
+          <ToolTip>The class declaring the property</ToolTip>
+          <Default>ClassNamePlaceholder</Default>
+          <Function>ClassName()</Function>
+        </Literal>
+      </Declarations>
+      <Code Language="csharp" Kind="type decl"><![CDATA[public static readonly StyledProperty<$propertyType$> $propertyName$Property =
+    AvaloniaProperty.Register<$containingType$, $propertyType$>(nameof($propertyName$));
+
+public $propertyType$ $propertyName$
+{
+    get => GetValue($propertyName$Property);
+    set => SetValue($propertyName$Property, value);
+}$end$]]></Code>
+    </Snippet>
+  </CodeSnippet>
+</CodeSnippets>

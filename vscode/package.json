@@ -1,0 +1,419 @@
+{
+  "name": "avaloniavs",
+  "displayName": "Avalonia XAML (avaloniavs)",
+  "description": "Live previewer and XAML language features (completion, diagnostics, navigation, refactorings) for Avalonia.",
+  "version": "0.1.0",
+  "publisher": "avaloniavs",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TomoyukiNakama/avaloniavs.git"
+  },
+  "homepage": "https://github.com/TomoyukiNakama/avaloniavs",
+  "bugs": {
+    "url": "https://github.com/TomoyukiNakama/avaloniavs/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Snippets",
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "axaml",
+        "aliases": [
+          "Avalonia XAML",
+          "axaml"
+        ],
+        "extensions": [
+          ".axaml",
+          ".paml"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "axaml",
+        "scopeName": "text.xml.axaml",
+        "path": "./syntaxes/axaml.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "avaloniavs.showPreview",
+        "title": "Show Preview",
+        "category": "Avalonia",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "avaloniavs.restartPreview",
+        "title": "Restart Preview",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avaloniavs.insertControl",
+        "title": "Insert Control…",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avaloniavs.showLog",
+        "title": "Show Log",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avaloniavs.newItem",
+        "title": "New Item…",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avaloniavs.refreshToolbox",
+        "title": "Refresh Toolbox",
+        "category": "Avalonia",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "avaloniavs.selectColorScheme",
+        "title": "Select Color Scheme…",
+        "category": "Avalonia"
+      },
+      {
+        "command": "avaloniavs.placeControl",
+        "title": "Place in Preview",
+        "category": "Avalonia",
+        "icon": "$(target)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "avaloniavs.showPreview",
+          "when": "editorLangId == axaml",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "avaloniavs.showPreview",
+          "when": "editorLangId == axaml"
+        },
+        {
+          "command": "avaloniavs.insertControl",
+          "when": "editorLangId == axaml"
+        },
+        {
+          "command": "avaloniavs.placeControl",
+          "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "avaloniavs.newItem",
+          "group": "navigation@9",
+          "when": "explorerResourceIsFolder || resourceExtname == .axaml || resourceExtname == .cs || resourceExtname == .csproj"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "avaloniavs.refreshToolbox",
+          "when": "view == avaloniavs.toolbox",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "avaloniavs.placeControl",
+          "when": "view == avaloniavs.toolbox && viewItem == control",
+          "group": "inline"
+        },
+        {
+          "command": "avaloniavs.placeControl",
+          "when": "view == avaloniavs.toolbox && viewItem == control",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Avalonia XAML",
+      "properties": {
+        "avaloniavs.server.path": {
+          "type": "string",
+          "default": "",
+          "description": "Path to AvaloniaVs.Server.dll. Empty: the server bundled with the extension."
+        },
+        "avaloniavs.dotnet.path": {
+          "type": "string",
+          "default": "dotnet",
+          "description": "The dotnet executable used to run the language server (.NET 8 or later)."
+        },
+        "avaloniavs.preview.theme": {
+          "type": "string",
+          "enum": [
+            "None",
+            "Light",
+            "Dark"
+          ],
+          "default": "None",
+          "description": "Theme variant injected into previewed documents."
+        },
+        "avaloniavs.colorScheme": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "avalonia",
+            "classic"
+          ],
+          "default": "editor",
+          "enumDescriptions": [
+            "The colours of the editor theme.",
+            "Elements, properties, attached properties, events and directives each in their own colour.",
+            "The colours of the XAML editor of Visual Studio."
+          ],
+          "description": "Colours of XAML documents. A scheme other than \"editor\" is written to editor.semanticTokenColorCustomizations (only the XAML entries) in the user settings."
+        },
+        "avaloniavs.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Report XAML problems (AVS001…) while typing."
+        },
+        "avaloniavs.styleIndicators.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show an \"S\" after elements that styles of the document apply to (hover for the styles, Ctrl+Click to go to the first one)."
+        },
+        "avaloniavs.preview.method": {
+          "type": "string",
+          "enum": [
+            "remote",
+            "html"
+          ],
+          "default": "remote",
+          "enumDescriptions": [
+            "The preview is drawn in the editor (frames sent by the designer host).",
+            "The designer host serves the preview as a web page, shown in the browser."
+          ],
+          "description": "How the preview is transported."
+        },
+        "avaloniavs.preview.defaultZoom": {
+          "type": "string",
+          "enum": [
+            "fit",
+            "0.25",
+            "0.5",
+            "0.75",
+            "1",
+            "1.25",
+            "1.5",
+            "2",
+            "3"
+          ],
+          "default": "fit",
+          "description": "Zoom of a new preview."
+        },
+        "avaloniavs.preview.fpsLimit": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "Maximum frames per second shown by the preview (0 = no limit)."
+        },
+        "avaloniavs.preview.shadowCopy": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the previewer from a copy of the build output, so that it never locks a build."
+        },
+        "avaloniavs.preview.autoBuild": {
+          "type": "boolean",
+          "default": true,
+          "description": "Build the application when the preview needs it and it has not been built yet."
+        },
+        "avaloniavs.preview.shadowCopyFolder": {
+          "type": "string",
+          "default": "",
+          "description": "Where the shadow copies are created (environment variables such as %LOCALAPPDATA% are expanded). Empty: <temp>/avaloniavs-previewer-shadow. Change it when a security policy forbids running code from the temp folder."
+        },
+        "avaloniavs.preview.designerHook": {
+          "type": "boolean",
+          "default": true,
+          "description": "Load the Ctrl+Click helper (AvaloniaVs.DesignerHook.dll) into the previewer through DOTNET_STARTUP_HOOKS. Turn it off if a security policy blocks it; the preview keeps working without Ctrl+Click."
+        },
+        "avaloniavs.preview.themeTags": {
+          "type": "string",
+          "default": "Window,UserControl",
+          "description": "Root elements the theme variant is injected into (comma separated)."
+        },
+        "avaloniavs.preview.lightThemeStyle": {
+          "type": "string",
+          "default": "",
+          "description": "XAML injected for the Light theme variant. Empty: the default."
+        },
+        "avaloniavs.preview.darkThemeStyle": {
+          "type": "string",
+          "default": "",
+          "description": "XAML injected for the Dark theme variant. Empty: the default."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[axaml]": {
+        "editor.semanticHighlighting.enabled": true,
+        "editor.suggest.snippetsPreventQuickSuggestions": false,
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": true
+        }
+      }
+    },
+    "snippets": [
+      {
+        "language": "axaml",
+        "path": "./snippets/axaml.json"
+      },
+      {
+        "language": "csharp",
+        "path": "./snippets/csharp.json"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "avaloniavs.toolbox",
+          "name": "Avalonia Toolbox",
+          "when": "avaloniavs.hasXaml",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "semanticTokenTypes": [
+      {
+        "id": "xamlDelimiter",
+        "superType": "operator",
+        "description": "Tag delimiters, braces and separators in XAML"
+      },
+      {
+        "id": "xamlElement",
+        "superType": "class",
+        "description": "Element (type) names in XAML"
+      },
+      {
+        "id": "xamlPrefix",
+        "superType": "namespace",
+        "description": "Namespace prefixes in XAML"
+      },
+      {
+        "id": "xamlProperty",
+        "superType": "property",
+        "description": "Property names in XAML"
+      },
+      {
+        "id": "xamlAttachedProperty",
+        "superType": "property",
+        "description": "Attached property names in XAML"
+      },
+      {
+        "id": "xamlEvent",
+        "superType": "event",
+        "description": "Event attributes in XAML"
+      },
+      {
+        "id": "xamlDirective",
+        "superType": "keyword",
+        "description": "x: and d: directives and xmlns declarations in XAML"
+      },
+      {
+        "id": "xamlValue",
+        "superType": "string",
+        "description": "Attribute values in XAML"
+      },
+      {
+        "id": "xamlComment",
+        "superType": "comment",
+        "description": "Comments in XAML"
+      },
+      {
+        "id": "xamlExtension",
+        "superType": "class",
+        "description": "Markup extension names in XAML"
+      },
+      {
+        "id": "xamlParameter",
+        "superType": "parameter",
+        "description": "Markup extension parameter names in XAML"
+      },
+      {
+        "id": "xamlParameterValue",
+        "superType": "property",
+        "description": "Markup extension parameter values in XAML"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "axaml",
+        "scopes": {
+          "xamlDelimiter": [
+            "punctuation.definition.tag.xml"
+          ],
+          "xamlElement": [
+            "entity.name.tag.xml"
+          ],
+          "xamlPrefix": [
+            "entity.name.tag.namespace.xml"
+          ],
+          "xamlProperty": [
+            "entity.other.attribute-name.xml"
+          ],
+          "xamlAttachedProperty": [
+            "entity.other.attribute-name.xml"
+          ],
+          "xamlEvent": [
+            "entity.other.attribute-name.xml"
+          ],
+          "xamlDirective": [
+            "entity.other.attribute-name.namespace.xml",
+            "entity.other.attribute-name.xml"
+          ],
+          "xamlValue": [
+            "string.quoted.double.xml"
+          ],
+          "xamlComment": [
+            "comment.block.xml"
+          ],
+          "xamlExtension": [
+            "support.class",
+            "entity.name.type"
+          ],
+          "xamlParameter": [
+            "variable.parameter"
+          ],
+          "xamlParameterValue": [
+            "variable.other.property",
+            "variable.other"
+          ]
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "node scripts/assets.js && tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "server": "dotnet publish ../src/AvaloniaVs.Server/AvaloniaVs.Server.csproj -c Release -o ./server",
+    "vscode:prepublish": "npm run server && npm run compile",
+    "package": "vsce package",
+    "assets": "node scripts/assets.js"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}

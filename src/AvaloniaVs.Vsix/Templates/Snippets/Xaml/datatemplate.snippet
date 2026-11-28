@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CodeSnippets xmlns="http://schemas.microsoft.com/VisualStudio/2005/CodeSnippet">
+  <CodeSnippet Format="1.0.0">
+    <Header>
+      <Title>Avalonia data template</Title>
+      <Shortcut>datatemplate</Shortcut>
+      <Description>A typed DataTemplate.</Description>
+      <Author>avaloniavs</Author>
+      <SnippetTypes>
+        <SnippetType>Expansion</SnippetType>
+        <SnippetType>SurroundsWith</SnippetType>
+      </SnippetTypes>
+    </Header>
+    <Snippet>
+      <Declarations>
+        <Literal>
+          <ID>type</ID>
+          <ToolTip>Data type</ToolTip>
+          <Default>vm:ViewModel</Default>
+        </Literal>
+      </Declarations>
+      <Code Language="XML"><![CDATA[<DataTemplate x:DataType="$type$">
+  $selected$$end$
+</DataTemplate>]]></Code>
+    </Snippet>
+  </CodeSnippet>
+</CodeSnippets>

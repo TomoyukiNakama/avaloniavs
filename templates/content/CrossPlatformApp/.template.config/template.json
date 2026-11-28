@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "avaloniavs",
+  "classifications": [
+    "Desktop",
+    "Web",
+    "Avalonia",
+    "MVVM"
+  ],
+  "identity": "AvaloniaVs.Templates.CrossPlatformApp",
+  "groupIdentity": "AvaloniaVs.Templates.CrossPlatformApp",
+  "name": "Avalonia Cross-Platform App",
+  "shortName": "avaloniavs-xplat",
+  "description": "An Avalonia MVVM application with a shared project and desktop and browser (WebAssembly) heads. Needs the .NET 10 SDK; the browser head needs the wasm-tools workload.",
+  "sourceName": "AvaloniaCrossTemplate",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "primaryOutputs": [
+    {
+      "path": "AvaloniaCrossTemplate/AvaloniaCrossTemplate.csproj"
+    },
+    {
+      "path": "AvaloniaCrossTemplate.Desktop/AvaloniaCrossTemplate.Desktop.csproj"
+    },
+    {
+      "path": "AvaloniaCrossTemplate.Browser/AvaloniaCrossTemplate.Browser.csproj"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<Project>
+  <!--
+    Optional Authenticode signing of the extension's own assemblies and the .vsix (docs/ENTERPRISE.md).
+    Off unless a certificate is given. Every project under src\ then signs its compiled assembly before it is copied to
+    the output folder, so the copies inside the VSIX (and the VS Code server folder) are signed too.
+
+      msbuild /restore /p:AvaloniaVsSignPfx=C:\certs\codesign.pfx /p:AvaloniaVsSignPfxPassword=...
+      msbuild /restore /p:AvaloniaVsSignThumbprint=<SHA-1 of a code signing certificate in CurrentUser\My>
+
+      optional: /p:AvaloniaVsSignTimestampUrl=http://timestamp.digicert.com  /p:AvaloniaVsSignToolPath=...\signtool.exe
+
+    The .vsix itself is signed by AvaloniaVsSignVsix (AvaloniaVs.Vsix.csproj). VsixSignTool only accepts a PFX file, so
+    with a thumbprint alone the assemblies are signed but the .vsix is not.
+  -->
+  <PropertyGroup>
+    <AvaloniaVsSign Condition="'$(AvaloniaVsSignPfx)' != '' or '$(AvaloniaVsSignThumbprint)' != ''">true</AvaloniaVsSign>
+    <_AvaloniaVsSignProject Condition="'$(AvaloniaVsSign)' == 'true' and $(MSBuildProjectFullPath.Replace('/', '\').ToLowerInvariant().Contains('\src\'))">true</_AvaloniaVsSignProject>
+    <_AvaloniaVsCertArgs Condition="'$(AvaloniaVsSignPfx)' != ''">/f "$(AvaloniaVsSignPfx)"</_AvaloniaVsCertArgs>
+    <_AvaloniaVsCertArgs Condition="'$(AvaloniaVsSignPfx)' != '' and '$(AvaloniaVsSignPfxPassword)' != ''">$(_AvaloniaVsCertArgs) /p "$(AvaloniaVsSignPfxPassword)"</_AvaloniaVsCertArgs>
+    <_AvaloniaVsCertArgs Condition="'$(AvaloniaVsSignPfx)' == '' and '$(AvaloniaVsSignThumbprint)' != ''">/sha1 $(AvaloniaVsSignThumbprint)</_AvaloniaVsCertArgs>
+    <_AvaloniaVsTimestampArgs Condition="'$(AvaloniaVsSignTimestampUrl)' != ''">/tr "$(AvaloniaVsSignTimestampUrl)" /td SHA256</_AvaloniaVsTimestampArgs>
+  </PropertyGroup>
+
+  <Target Name="AvaloniaVsFindSignTool" Condition="'$(_AvaloniaVsSignProject)' == 'true' and '$(AvaloniaVsSignToolPath)' == ''">
+    <ItemGroup>
+      <_AvaloniaVsSignToolCandidate Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.*\x64\signtool.exe" />
+    </ItemGroup>
+    <PropertyGroup>
+      <!-- Batching keeps the last match: the newest Windows SDK. -->
+      <AvaloniaVsSignToolPath>%(_AvaloniaVsSignToolCandidate.FullPath)</AvaloniaVsSignToolPath>
+    </PropertyGroup>
+    <Error Condition="'$(AvaloniaVsSignToolPath)' == '' or !Exists('$(AvaloniaVsSignToolPath)')"
+           Text="signtool.exe was not found (install the Windows SDK or pass /p:AvaloniaVsSignToolPath=...)." />
+  </Target>
+
+  <Target Name="AvaloniaVsSignAssembly" Condition="'$(_AvaloniaVsSignProject)' == 'true'"
+          AfterTargets="CoreCompile" BeforeTargets="CopyFilesToOutputDirectory" DependsOnTargets="AvaloniaVsFindSignTool">
+    <Exec EchoOff="true" Command="&quot;$(AvaloniaVsSignToolPath)&quot; sign /q $(_AvaloniaVsCertArgs) /fd SHA256 $(_AvaloniaVsTimestampArgs) &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" />
+  </Target>
+</Project>

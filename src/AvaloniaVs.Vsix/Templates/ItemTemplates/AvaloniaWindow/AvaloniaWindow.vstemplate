@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
+  <TemplateData>
+    <Name>Avalonia Window</Name>
+    <Description>An Avalonia Window (.axaml) with its code-behind.</Description>
+    <Icon>Icon.png</Icon>
+    <ProjectType>CSharp</ProjectType>
+    <DefaultName>Window1.axaml</DefaultName>
+    <SortOrder>20</SortOrder>
+    <ShowByDefault>true</ShowByDefault>
+  </TemplateData>
+  <TemplateContent>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$fileinputname$.axaml">Window.axaml</ProjectItem>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$fileinputname$.axaml.cs">Window.axaml.cs</ProjectItem>
+  </TemplateContent>
+</VSTemplate>

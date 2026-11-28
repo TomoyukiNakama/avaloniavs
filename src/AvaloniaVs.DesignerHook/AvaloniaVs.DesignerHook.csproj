@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Loaded into Avalonia's designer host through DOTNET_STARTUP_HOOKS. It must not reference Avalonia: the host runs
+    whatever Avalonia version the user's app uses, so everything is reached through reflection.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>AvaloniaVs.DesignerHook</RootNamespace>
+  </PropertyGroup>
+</Project>

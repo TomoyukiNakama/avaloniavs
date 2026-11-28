@@ -1,0 +1,97 @@
+# avaloniavs
+
+An unofficial XAML previewer and editing toolkit for [Avalonia UI](https://avaloniaui.net/) in **Visual Studio 2022 / 2026**
+and **Visual Studio Code**.
+
+The preview is drawn by your application's own Avalonia designer host (the same mechanism the official tooling and
+[AvaloniaRider](https://github.com/fornever/avaloniarider) use), so what you see is what Avalonia renders. The editing
+features live in editor-independent libraries; Visual Studio uses them directly and VS Code through a language server.
+
+> This project is not affiliated with or endorsed by AvaloniaUI OÜ. "Avalonia" is a trademark of its owner.
+> It is an early version (0.1.x): expect rough edges.
+
+[日本語の説明](#日本語)
+
+## Features
+
+- **Live preview** next to the XAML, updated as you type; pointer input is forwarded to the application.
+  Zoom, theme variant, device form factors with rotation, host application selection, detachable (Visual Studio).
+- **Preview ↔ markup**: Ctrl+Click an element in the preview to go to its markup.
+- **Design in the preview**: drop controls from the toolbox onto the preview; move elements by dragging and resize
+  them with handles (Canvas position, order in a StackPanel / WrapPanel / DockPanel, or Margin).
+- **Completion** for elements, properties, attached properties, events, enum values, markup extensions, bindings
+  (through `x:DataType`), resources, selectors; namespaces are added automatically. New event handlers are written
+  into the code-behind.
+- **Quick info and go to definition**, with pictures for Grid cells, Margin/Padding/CornerRadius, path data and images.
+- **Diagnostics** (AVS001…AVS020) with quick fixes, and **refactorings**: extract shared properties into a style,
+  move a brush or DataTemplate to the resources, remove redundant values across a document.
+- Document outline, breadcrumbs, toolbox, style indicators, colour swatches, colour schemes for XAML.
+- Snippets, item templates (Window, UserControl, TemplatedControl, Styles, ResourceDictionary, converters) and
+  `dotnet new` project templates.
+
+## Requirements
+
+- The .NET SDK (8 or later) on `PATH`.
+- An Avalonia application that builds. Developed and tested with Avalonia 12.2.
+- Visual Studio 2022 (17.x) or 2026 (18.x) on Windows, or VS Code 1.85 or later.
+
+Tested on Windows; the language server and the VS Code extension are also tested on Linux. **macOS has not been
+tested.**
+
+## Install
+
+Download the files from the [latest release](../../releases/latest).
+
+**Visual Studio**: close Visual Studio and double-click `AvaloniaVs.Vsix.vsix`.
+
+**VS Code**: run `Extensions: Install from VSIX…` and pick `avaloniavs-vscode.vsix`, or
+
+    code --install-extension avaloniavs-vscode.vsix
+
+Then open an `.axaml` file of a built Avalonia application. In VS Code, run `Avalonia: Show Preview`
+(the application is built automatically the first time).
+
+## Build from source
+
+    git clone --recurse-submodules <this repository>
+
+- Libraries, language server and tests: `dotnet build` / `dotnet test tests/AvaloniaVs.Previewer.Tests`
+  (build `samples/SampleApp` first: the tests preview it).
+- Visual Studio extension: build `src/AvaloniaVs.Vsix` with Visual Studio's MSBuild
+  (`msbuild src\AvaloniaVs.Vsix\AvaloniaVs.Vsix.csproj /restore`); `scripts/deploy-exp.ps1` installs the result into
+  the experimental instance.
+- VS Code extension: see [vscode/README.md](vscode/README.md).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/AvaloniaVs.Previewer` | Designer host process and protocol (netstandard2.0) |
+| `src/AvaloniaVs.LanguageService` | Completion, diagnostics, refactorings, design edits (netstandard2.0) |
+| `src/AvaloniaVs.DesignerHook` | Startup hook loaded into the designer host: element positions for Ctrl+Click |
+| `src/AvaloniaVs.Server` | Language server (LSP over stdio) with the preview protocol |
+| `src/AvaloniaVs.Vsix` | Visual Studio extension |
+| `vscode` | VS Code extension |
+| `templates` | `dotnet new` project templates |
+| `docs/ENTERPRISE.md` | Notes for locked-down machines (Japanese) |
+
+## License
+
+MIT, see [LICENSE.md](LICENSE.md). Parts are ported from AvaloniaRider (MIT), see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## 日本語
+
+Avalonia UI 向けの非公式な XAML プレビューアー兼編集支援ツールです。Visual Studio 2022 / 2026 と Visual Studio Code で
+使えます。プレビューはアプリ自身の Avalonia デザイナーホストが描画します。
+
+- **インストール**: [最新のリリース](../../releases/latest)からファイルを取得します。Visual Studio は
+  `AvaloniaVs.Vsix.vsix` をダブルクリック、VS Code は「VSIX からのインストール」で `avaloniavs-vscode.vsix` を選びます。
+- **必要なもの**: .NET SDK 8 以降、ビルドできる Avalonia アプリ（Avalonia 12.2 で開発・確認）。
+- **確認している環境**: Windows。言語サーバーと VS Code 拡張は Linux でも確認しています。macOS は未確認です。
+- **主な機能**: ライブプレビュー、プレビューと XAML の相互移動（Ctrl+クリック）、プレビュー上での配置・移動・
+  サイズ変更、補完、診断とクイックフィックス、リファクタリング、アウトライン、ツールボックス、配色スキーム、
+  スニペット、テンプレート。
+- 管理された PC（AppLocker など）で使う場合は [docs/ENTERPRISE.md](docs/ENTERPRISE.md) を参照してください。
+
+AvaloniaUI OÜ とは関係のない非公式のプロジェクトです。初期版（0.1.x）のため、不具合があり得ます。

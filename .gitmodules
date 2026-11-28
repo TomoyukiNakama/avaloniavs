@@ -1,0 +1,3 @@
+[submodule "refs/avaloniarider"]
+	path = refs/avaloniarider
+	url = https://github.com/fornever/avaloniarider

@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "avaloniavs",
+  "classifications": [
+    "Desktop",
+    "Avalonia",
+    "MVVM"
+  ],
+  "identity": "AvaloniaVs.Templates.MvvmApp",
+  "groupIdentity": "AvaloniaVs.Templates.MvvmApp",
+  "name": "Avalonia MVVM App",
+  "shortName": "avaloniavs-mvvm",
+  "description": "A desktop application built with Avalonia using the MVVM pattern (CommunityToolkit.Mvvm, compiled bindings).",
+  "sourceName": "AvaloniaMvvmTemplate",
+  "preferNameDirectory": true,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "primaryOutputs": [
+    {
+      "path": "AvaloniaMvvmTemplate.csproj"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Language server for editors other than Visual Studio (VS Code): speaks LSP over stdin/stdout and adds
+    "avalonia/preview/*" messages for the live preview. Runs on Windows, Linux and macOS.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <RootNamespace>AvaloniaVs.Server</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AvaloniaVs.Previewer\AvaloniaVs.Previewer.csproj" />
+    <ProjectReference Include="..\AvaloniaVs.LanguageService\AvaloniaVs.LanguageService.csproj" />
+    <!-- The startup hook loaded into the designer host (Ctrl+Click navigation): shipped next to the server. -->
+    <ProjectReference Include="..\AvaloniaVs.DesignerHook\AvaloniaVs.DesignerHook.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <None Include="..\AvaloniaVs.DesignerHook\bin\$(Configuration)\netstandard2.1\AvaloniaVs.DesignerHook.dll" Link="AvaloniaVs.DesignerHook.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="AvaloniaVs.Previewer.Tests" />
+  </ItemGroup>
+</Project>

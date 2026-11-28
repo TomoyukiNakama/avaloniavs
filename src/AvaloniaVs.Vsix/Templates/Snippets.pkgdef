@@ -1,0 +1,11 @@
+; Registers the Avalonia C# snippets (styledProperty, directProperty, attachedAvaloniaProperty, avaloniaRoutedEvent).
+[$RootKey$\Languages\CodeExpansions\CSharp\Paths]
+"Avalonia"="$PackageFolder$\Snippets\CSharp"
+
+; The Avalonia XAML snippets (grid, rowdefs, coldefs, setter, style, datatemplate, designdata): .axaml files use the XML editor.
+[$RootKey$\Languages\CodeExpansions\XML\Paths]
+"Avalonia"="$PackageFolder$\Snippets\Avalonia"
+
+; The project templates: a `dotnet new` template pack that Visual Studio shows in the New Project dialog.
+[$RootKey$\TemplateEngine\Templates\AvaloniaVs.Templates\1.0.0]
+"InstalledPath"="$PackageFolder$\ProjectTemplatePack"

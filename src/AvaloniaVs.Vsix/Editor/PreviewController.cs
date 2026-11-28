@@ -1,0 +1,785 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using AvaloniaVs.Previewer;
+using AvaloniaVs.Previewer.Protocol;
+using AvaloniaVs.Services;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
+using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
+using Task = System.Threading.Tasks.Task;
+
+namespace AvaloniaVs.Editor
+{
+    /// <summary>
+    /// Drives one preview: finds the projects, (re)starts the designer host, streams XAML edits to it and renders the
+    /// frames it sends back. Port of AvaloniaRider's AvaloniaPreviewerSessionController.
+    /// All members are used on the UI thread; session callbacks are marshalled onto it.
+    /// </summary>
+    internal sealed class PreviewController : IDisposable
+    {
+        private static readonly TimeSpan XamlEditThrottling = TimeSpan.FromMilliseconds(300);
+        private static readonly TimeSpan ProjectLoadSettling = TimeSpan.FromSeconds(1.5);
+        private static readonly TimeSpan ProjectLoadRetryWindow = TimeSpan.FromSeconds(90);
+        private const int MaxProjectLoadRetries = 15;
+
+        /// <summary>Host project picked by the user, per XAML project, shared by all documents of that project.</summary>
+        private static readonly Dictionary<string, string> PreferredHostByXamlProject =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The host project the user picked for a XAML project in the preview toolbar, if any.</summary>
+        public static string? GetPreferredHost(string xamlProjectFile) =>
+            PreferredHostByXamlProject.TryGetValue(xamlProjectFile, out var path) ? path : null;
+
+        private readonly IWpfTextView _view;
+        private readonly string _filePath;
+        private readonly PreviewPane _pane;
+        private readonly DispatcherTimer _editThrottle;
+        private readonly Dispatcher _dispatcher;
+        private readonly DispatcherTimer _projectRetry;
+
+        private PreviewerSession? _session;
+        private CancellationTokenSource? _sessionCts;
+        private OutputChangeWatcher? _outputWatcher;
+        private bool _debugNextSession;
+        private PreviewerRuntime _lastRuntime;
+        private readonly FrameRateLimiter _frameLimiter = new FrameRateLimiter();
+        private DispatcherTimer? _pendingFrameTimer;
+        private int _generation;
+        private bool _disposed;
+        private bool _pendingRestart;
+        private bool _suspended;
+        private string? _xamlProjectFile;
+        private bool _waitingForProjects;
+        private int _projectRetries;
+        private string _xamlProjectPath = "";
+        private PreviewerTheme _theme;
+        private DesignSize? _designSize; // form factor preset; null = the document's own design size
+
+        // What was last sent to the designer, to map the positions it reports back to the editor.
+        private XamlSourceMap? _sentMap;
+        private ITextSnapshot? _sentSnapshot;
+
+        public PreviewController(IWpfTextView view, string filePath, PreviewPane pane)
+        {
+            _view = view;
+            _filePath = filePath;
+            _pane = pane;
+            _dispatcher = pane.Dispatcher;
+            _theme = Options.DefaultTheme;
+            _pane.SetTheme(_theme);
+            _pane.SetZoomPreset(Options.DefaultZoom);
+
+            _editThrottle = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = XamlEditThrottling };
+            _editThrottle.Tick += (_, __) =>
+            {
+                _editThrottle.Stop();
+                OnDocumentSettled();
+            };
+
+            // Projects load (and CPS evaluates them) asynchronously after the solution opens: when the document couldn't
+            // be resolved yet, try again once things settle.
+            _projectRetry = new DispatcherTimer(DispatcherPriority.Background, _dispatcher) { Interval = ProjectLoadSettling };
+            _projectRetry.Tick += (_, __) =>
+            {
+                _projectRetry.Stop();
+                if (!_disposed && _waitingForProjects) Start();
+            };
+            SolutionMonitor.ProjectsChanged += OnProjectsChanged;
+
+            _view.TextBuffer.Changed += OnTextChanged;
+            BuildMonitor.BuildStarted += OnBuildStarted;
+            BuildMonitor.BuildFinished += OnBuildFinished;
+
+            _pane.RestartRequested += (_, __) => Start();
+            _pane.DebugRequested += (_, __) =>
+            {
+                _debugNextSession = true;
+                Start();
+            };
+            _pane.SetDeveloperMode(Options.DeveloperMode);
+            _pane.ShowLogRequested += (_, __) => OutputLog.Show();
+            _pane.ZoomChanged += (_, zoom) => SendDpi();
+            _pane.MonitorDpiChanged += (_, __) => SendDpi();
+            _pane.DesignSizeChanged += (_, size) =>
+            {
+                _designSize = size;
+                SendXaml();
+            };
+            _pane.ThemeChanged += (_, theme) =>
+            {
+                _theme = theme;
+                SendXaml();
+            };
+            _pane.ProjectChanged += (_, path) =>
+            {
+                if (_xamlProjectFile != null) PreferredHostByXamlProject[_xamlProjectFile] = path;
+                Start();
+            };
+            _pane.GoToLineRequested += (_, location) => GoTo(location.Line, location.Position);
+            _pane.InputEvent += (_, message) => _ = _session?.SendAsync(message);
+            _pane.ElementMoveRequested += (dx, dy, drop, expect) =>
+                ThreadHelper.JoinableTaskFactory.RunAsync(() => DesignElementAsync(true, dx, dy, drop, null, null, expect))
+                    .FileAndForget("AvaloniaVs/MoveElement");
+            _pane.ElementResizeRequested += (width, height, expect) =>
+                ThreadHelper.JoinableTaskFactory.RunAsync(() => DesignElementAsync(false, 0, 0, default, width, height, expect))
+                    .FileAndForget("AvaloniaVs/ResizeElement");
+            _pane.ControlDropped += (type, point) =>
+                ThreadHelper.JoinableTaskFactory.RunAsync(() => PlaceControlAsync(type, point.X, point.Y))
+                    .FileAndForget("AvaloniaVs/PlaceControl");
+            _pane.ElementPickRequested += (_, point) =>
+                ThreadHelper.JoinableTaskFactory.RunAsync(() => PickElementAsync(point.X, point.Y))
+                    .FileAndForget("avaloniavs/previewer/pick");
+        }
+
+        private static PreviewerOptions Options => AvaloniaVsPackage.Options;
+
+        /// <summary>(Re)starts the designer host for this document.</summary>
+        public void Start()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_disposed) return;
+            var generation = StopSession();
+            _pendingRestart = false;
+            _waitingForProjects = false;
+            _projectRetry.Stop();
+
+            if (BuildMonitor.IsBuilding && !Options.UseShadowCopy)
+            {
+                _suspended = true;
+                _pane.SetStatus(PreviewStatus.Suspended, "The previewer resumes when the build finishes.");
+                return;
+            }
+            _suspended = false;
+
+            ThreadHelper.JoinableTaskFactory.RunAsync(() => RunSessionAsync(generation))
+                .FileAndForget("avaloniavs/previewer/start");
+        }
+
+        private async Task RunSessionAsync(int generation)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            _pane.SetStatus(PreviewStatus.Starting, null);
+            _pane.ShowError(null, null);
+            var name = Path.GetFileName(_filePath);
+
+            // 1. Projects.
+            var xamlProject = ProjectResolver.FindProjectOfFile(_filePath);
+            if (xamlProject == null)
+            {
+                SetupError($"{name} is not part of a loaded project, so it can't be previewed.\n" +
+                           "The preview starts automatically once the solution containing it is loaded.", waitForProjects: true);
+                return;
+            }
+            _xamlProjectFile = xamlProject.FilePath;
+            _xamlProjectPath = ProjectResolver.GetProjectRelativePath(xamlProject, _filePath);
+
+            var candidates = ProjectResolver.GetRunnableCandidates(xamlProject);
+            PreferredHostByXamlProject.TryGetValue(xamlProject.FilePath, out var preferred);
+            var runnable = candidates.FirstOrDefault(p => string.Equals(p.FilePath, preferred, StringComparison.OrdinalIgnoreCase))
+                           ?? candidates.FirstOrDefault();
+            _pane.SetProjects(candidates.Select(p => (p.FilePath, p.Name)), runnable?.FilePath);
+            if (runnable == null)
+            {
+                SetupError("No executable project referencing Avalonia was found in the solution. " +
+                           "The previewer needs an Avalonia application (OutputType Exe/WinExe) to host the XAML.",
+                           waitForProjects: true);
+                return;
+            }
+
+            // 2. Parameters.
+            PreviewerParameters parameters;
+            if (generation != _generation) return;
+            var cts = new CancellationTokenSource();
+            _sessionCts = cts;
+            try
+            {
+                parameters = await ProjectResolver.CreateParametersAsync(runnable, xamlProject, Options, cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (generation == _generation) SetupError(ex.Message, waitForProjects: ex is PreviewerSetupException);
+                OutputLog.Write($"{name}: {ex}");
+                return;
+            }
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (generation != _generation) return;
+
+            var problems = parameters.Validate();
+            if (problems.Count > 0)
+            {
+                _pendingRestart = true;
+                _pane.SetStatus(PreviewStatus.NeedsBuild, $"Build '{runnable.Name}' to see the preview.\n\n{string.Join("\n", problems)}");
+                return;
+            }
+
+            // Ctrl+Click support: a startup hook shipped next to this assembly.
+            // "Debug": hold the host before the app's code runs, then attach the VS debugger to it.
+            var debugThisSession = _debugNextSession;
+            _debugNextSession = false;
+            if (debugThisSession) parameters.WaitForDebuggerSeconds = 60;
+            _lastRuntime = parameters.Runtime;
+            parameters.Method = Options.Method;
+            _pane.ShowHtmlPreview(null);
+
+            // The hook is optional (locked-down machines may block it); "Debug" needs it to hold the host, so it is
+            // used for that one session regardless.
+            if (Options.EnableDesignerHook || debugThisSession)
+                parameters.DesignerHookPath = Path.Combine(
+                    Path.GetDirectoryName(typeof(PreviewController).Assembly.Location) ?? "", ElementInspector.HookFileName);
+            else
+                OutputLog.Write(LogVerbosity.Debug, $"{name}: Ctrl+Click helper (startup hook) is turned off in the options.");
+            parameters.ShadowCopyRoot = Options.ShadowCopyFolder;
+
+            // The dotnet.exe matching the app's architecture (x86-only apps need the x86 host).
+            if (parameters.Runtime == PreviewerRuntime.NetCore && parameters.DotNetHostPath == null)
+            {
+                var host = DotNetHostLocator.ForAssembly(parameters.TargetPath);
+                if (host.Error != null)
+                {
+                    SetupError(host.Error);
+                    return;
+                }
+                parameters.DotNetHostPath = host.HostPath;
+                if (host.Platform != AssemblyPlatform.AnyCpu && host.Platform != AssemblyPlatform.Unknown)
+                    OutputLog.Write($"{name}: {host.Platform} app, using {host.HostPath}");
+            }
+
+            // 3. Session.
+            OutputLog.Write($"{name}: starting previewer with host project '{runnable.Name}' ({parameters.Runtime})");
+            string? shadowDir = null;
+            if (Options.UseShadowCopy)
+            {
+                // The copy doesn't lock the real output, so builds outside Visual Studio (dotnet build, another IDE)
+                // can replace it: watch it and restart when it changes, like AvaloniaRider does.
+                WatchOutputs(generation, parameters.TargetPath, parameters.XamlAssemblyPath);
+
+                await TaskScheduler.Default;
+                try
+                {
+                    parameters = ShadowCopy.Create(parameters, out shadowDir);
+                }
+                catch (Exception ex)
+                {
+                    OutputLog.Write($"{name}: shadow copy failed, running from the output directory: {ex.Message}");
+                }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (generation != _generation)
+                {
+                    ShadowCopy.TryDelete(shadowDir);
+                    return;
+                }
+            }
+
+            var session = new PreviewerSession(parameters, line => OutputLog.Write(LogVerbosity.Debug, $"{name}: {line}"));
+            session.SessionStarted += _ => OnUi(generation, OnSessionStarted);
+            session.HtmlTransportStarted += html => OnUi(generation, () => OnHtmlPreviewStarted(html.Uri));
+            if (parameters.WaitForDebuggerSeconds > 0 || debugThisSession)
+                session.ProcessStarted += pid => OnUi(generation, () => AttachDebugger(pid));
+            session.XamlResultReceived += result => OnUi(generation, () => OnXamlResult(result));
+            session.FrameReceived += frame => OnUi(generation, () => OnFrame(session, frame));
+            // Documents loaded before the hook was installed carry no source positions: load it again.
+            session.InspectorReady += () => OnUi(generation, SendXaml);
+            _session = session;
+
+            PreviewerExitInfo exit;
+            try
+            {
+                exit = await Task.Run(() => session.RunAsync(cts.Token));
+            }
+            catch (Exception ex)
+            {
+                exit = new PreviewerExitInfo { Output = ex.ToString() };
+            }
+            finally
+            {
+                session.Dispose();
+                var dir = shadowDir;
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(500);
+                    ShadowCopy.TryDelete(dir);
+                });
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            OutputLog.Write($"{name}: previewer exited (code {exit.ExitCode?.ToString() ?? "n/a"}{(exit.Cancelled ? ", stopped" : "")})");
+            if (generation != _generation || exit.Cancelled) return;
+
+            // The host died on its own (crash, bad app startup code, ...). Like Rider: show its output and retry on
+            // the next edit.
+            _session = null;
+            _pendingRestart = true;
+            var output = string.IsNullOrWhiteSpace(exit.Output) ? "(no output)" : exit.Output.Trim();
+            _pane.SetStatus(PreviewStatus.Terminated, "The previewer process exited. Edit the file or press ↻ to restart.");
+            if (exit.PolicyAdvice != null)
+            {
+                // Keep the advice visible: Tail() would cut the start of a long output.
+                OutputLog.Write($"{name}: the previewer was blocked by a security policy or antivirus.");
+                var details = output.StartsWith(exit.PolicyAdvice, StringComparison.Ordinal) ? output.Substring(exit.PolicyAdvice.Length).Trim() : output;
+                _pane.ShowError($"The previewer process exited with code {exit.ExitCode?.ToString() ?? "?"}.\n{exit.PolicyAdvice}\n\n{Tail(details, 3000)}", null);
+                return;
+            }
+            _pane.ShowError($"The previewer process exited with code {exit.ExitCode?.ToString() ?? "?"}.\n{Tail(output, 4000)}", null);
+        }
+
+        private bool _browserOpened;
+
+        private void OnHtmlPreviewStarted(string uri)
+        {
+            OutputLog.Write($"{Path.GetFileName(_filePath)}: HTML preview at {uri}");
+            _pane.ShowHtmlPreview(uri);
+            // Open the browser once per document; later restarts (new port) only update the link.
+            if (_browserOpened) return;
+            _browserOpened = true;
+            PreviewPane.OpenInBrowser(uri);
+        }
+
+        private void AttachDebugger(int processId)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var name = Path.GetFileName(_filePath);
+            try
+            {
+                if (!(Package.GetGlobalService(typeof(EnvDTE.DTE)) is EnvDTE80.DTE2 dte)) throw new InvalidOperationException("DTE is not available.");
+                foreach (EnvDTE.Process process in dte.Debugger.LocalProcesses)
+                {
+                    if (process.ProcessID != processId) continue;
+                    // CoreCLR engine for .NET hosts, the .NET Framework engine otherwise.
+                    var engine = _lastRuntime == PreviewerRuntime.NetFramework
+                        ? "{FB0D4648-F776-4980-95F8-BB7F36EBC1EE}"
+                        : "{2E36F1D4-B23C-435D-AB41-18E608940038}";
+                    ((EnvDTE80.Process2)process).Attach2(engine);
+                    OutputLog.Write($"{name}: debugger attached to the previewer (pid {processId})");
+                    return;
+                }
+                OutputLog.Write($"{name}: previewer process {processId} not found for debugging");
+            }
+            catch (Exception ex)
+            {
+                OutputLog.Write($"{name}: attaching the debugger failed: {ex.Message}");
+                _pane.ShowError($"Attaching the debugger to the previewer failed: {ex.Message}", null);
+            }
+        }
+
+        private void OnSessionStarted()
+        {
+            _projectRetries = 0;
+            _pane.SetStatus(PreviewStatus.Working, null);
+            SendDpi();
+            SendXaml();
+        }
+
+        private void OnXamlResult(UpdateXamlResultMessage result)
+        {
+            if (result.Error != null || result.Exception != null)
+            {
+                var location = result.Exception?.GetLocation();
+                var text = result.Exception != null
+                    ? $"{result.Exception.ExceptionType}: {FirstLine(result.Exception.Message)}"
+                    : FirstLine(result.Error);
+                if (location != null) text = $"Line {location.Value.Line}, position {location.Value.Position}: {text}";
+                _pane.SetStatus(PreviewStatus.XamlError, text);
+                _pane.ShowError(text, location);
+                OutputLog.Write($"{Path.GetFileName(_filePath)}: {result.Error}");
+            }
+            else
+            {
+                _pane.SetStatus(PreviewStatus.Working, null);
+                _pane.ShowError(null, null);
+            }
+        }
+
+        private void OnFrame(PreviewerSession session, FrameMessage frame)
+        {
+            // FPS limit: hold the frame (and its acknowledgement, which throttles the host) until it is due.
+            _frameLimiter.FramesPerSecond = Options.FpsLimit;
+            var delay = _frameLimiter.GetDelay(DateTime.UtcNow);
+            if (delay <= TimeSpan.Zero)
+            {
+                PresentFrame(session, frame);
+                return;
+            }
+
+            _pendingFrameTimer?.Stop();
+            var timer = new DispatcherTimer(DispatcherPriority.Render, _dispatcher) { Interval = delay };
+            var generation = _generation;
+            timer.Tick += (_, __) =>
+            {
+                timer.Stop();
+                if (!_disposed && generation == _generation) PresentFrame(session, frame);
+            };
+            _pendingFrameTimer = timer;
+            timer.Start();
+        }
+
+        private void PresentFrame(PreviewerSession session, FrameMessage frame)
+        {
+            _frameLimiter.MarkPresented(DateTime.UtcNow);
+            _pane.RenderFrame(frame);
+            _ = session.AcknowledgeFrameAsync(frame);
+        }
+
+        private void SendXaml()
+        {
+            var session = _session;
+            if (session == null || !session.IsConnected) return;
+            var snapshot = _view.TextBuffer.CurrentSnapshot;
+            var map = XamlPreprocessor.Prepare(snapshot.GetText(), Options.CreateThemeSettings(_theme), _designSize);
+            _sentSnapshot = snapshot;
+            _sentMap = map;
+            _ = session.UpdateXamlAsync(map.SentText, _xamlProjectPath);
+        }
+
+        private void SendDpi()
+        {
+            var session = _session;
+            if (session == null || !session.IsConnected) return;
+            _ = session.SendDpiAsync(_pane.MonitorDpi * _pane.Zoom);
+        }
+
+        /// <summary>The element selected in the preview (Ctrl+Click): the start of its tag, tracked through edits.</summary>
+        private ITrackingPoint? _selectedElement;
+        private bool _designEdit;
+
+        /// <summary>
+        /// The selected element was dragged in the preview (move) or one of its handles was (resize): the XAML is
+        /// changed (see XamlLanguageService.CreateMove / CreateResize) and the element selected again where it is now.
+        /// </summary>
+        private async Task DesignElementAsync(bool move, double dx, double dy, System.Windows.Point drop, double? width, double? height, System.Windows.Point expect)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var session = _session;
+            var language = AvaloniaVs.Language.XamlDocumentLanguage.TryGet(_view.TextBuffer);
+            var selected = _selectedElement;
+            if (session == null || !session.IsConnected || language == null || selected == null)
+            {
+                _pane.ClearSelection();
+                return;
+            }
+            var generation = _generation;
+            var service = language.CurrentService;
+            var snapshot = _view.TextBuffer.CurrentSnapshot;
+            var offset = selected.GetPosition(snapshot);
+            var text = snapshot.GetText();
+
+            AvaloniaVs.LanguageService.ElementPlacement placement;
+            var reorder = move && service.GetMoveKind(text, offset) == AvaloniaVs.LanguageService.MoveKind.Reorder;
+            if (!move)
+            {
+                placement = service.CreateResize(text, offset, width, height);
+            }
+            else if (reorder)
+            {
+                // Which child of the panel was it dropped on, and on which half of it?
+                var hit = (await session.HitTestAsync(drop.X, drop.Y)).Hit;
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (_disposed || generation != _generation) return;
+                int? target = null;
+                if (hit != null && _sentMap != null && _sentSnapshot != null && _sentMap.ToOriginalOffset(hit.Line, hit.Column) is int sent && sent <= _sentSnapshot.Length)
+                    target = _sentSnapshot.CreateTrackingPoint(sent, PointTrackingMode.Negative).GetPosition(snapshot);
+                var after = hit != null && (service.IsHorizontalOrder(text, offset) ? drop.X > hit.X + hit.Width / 2 : drop.Y > hit.Y + hit.Height / 2);
+                placement = service.CreateMove(text, offset, 0, 0, target, after);
+                expect = drop;
+            }
+            else
+            {
+                placement = service.CreateMove(text, offset, dx, dy);
+            }
+            _pane.ShowNotice(placement.Message);
+            if (placement.Action == null) return; // the frame stays where the element is
+
+            _designEdit = true;
+            try
+            {
+                using (var edit = _view.TextBuffer.CreateEdit())
+                {
+                    foreach (var change in placement.Action.Edits) edit.Replace(change.Offset, change.Length, change.Text);
+                    edit.Apply();
+                }
+            }
+            finally
+            {
+                _designEdit = false;
+            }
+            _pane.ClearSelection();
+            _selectedElement = null;
+            var current = _view.TextBuffer.CurrentSnapshot;
+            if (placement.NewElementOffset < 0 || placement.NewElementOffset > current.Length) return;
+            var moved = current.CreateTrackingPoint(placement.NewElementOffset, PointTrackingMode.Negative);
+
+            // Select it again once the preview shows the change: it is the element at the expected point if that is
+            // the one whose markup is at the new position.
+            for (var attempt = 0; attempt < 10; attempt++)
+            {
+                await Task.Delay(350);
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (_disposed || generation != _generation || _session == null) return;
+                var now = _view.TextBuffer.CurrentSnapshot;
+                if (!ReferenceEquals(_sentSnapshot, now)) continue; // the preview has not been sent this text yet
+                var hit = (await _session.HitTestAsync(expect.X, expect.Y)).Hit;
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (_disposed || generation != _generation) return;
+                if (hit == null || _sentMap == null || !ReferenceEquals(_sentSnapshot, _view.TextBuffer.CurrentSnapshot)) continue;
+                if (_sentMap.ToOriginalOffset(hit.Line, hit.Column) is int found && found == moved.GetPosition(_view.TextBuffer.CurrentSnapshot))
+                {
+                    _selectedElement = moved;
+                    _pane.HighlightElement(hit.X, hit.Y, hit.Width, hit.Height, hit.TypeName);
+                    return;
+                }
+            }
+        }
+
+        private void OnTextChanged(object sender, TextContentChangedEventArgs e)
+        {
+            // A selection frame shows where an element was: any other edit of the document makes it stale.
+            if (!_designEdit && _selectedElement != null)
+            {
+                _selectedElement = null;
+                _pane.ClearSelection();
+            }
+            _editThrottle.Stop();
+            _editThrottle.Start();
+        }
+
+        private void OnDocumentSettled()
+        {
+            if (_disposed) return;
+            if (_session?.IsConnected == true) SendXaml();
+            else if (_pendingRestart && !_suspended) Start();
+        }
+
+        private void OnBuildStarted(object sender, EventArgs e)
+        {
+            if (Options.UseShadowCopy) return; // the copy doesn't lock anything; keep previewing during the build
+            StopSession();
+            _suspended = true;
+            _pane.SetStatus(PreviewStatus.Suspended, "The previewer resumes when the build finishes.");
+        }
+
+        private void OnBuildFinished(object sender, bool succeeded)
+        {
+            // Restart to pick up freshly built assemblies (new controls, view models, resources...).
+            _dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_disposed) return;
+                OutputLog.Write($"{Path.GetFileName(_filePath)}: restarting after the build");
+                Start();
+            }), DispatcherPriority.Background);
+        }
+
+        private void WatchOutputs(int generation, params string[] files)
+        {
+            _outputWatcher?.Dispose();
+            try
+            {
+                var watcher = new OutputChangeWatcher(files, TimeSpan.FromSeconds(1));
+                watcher.Changed += () => OnUi(generation, OnOutputChanged);
+                _outputWatcher = watcher;
+            }
+            catch (Exception ex)
+            {
+                OutputLog.Write($"{Path.GetFileName(_filePath)}: can't watch the build output: {ex.Message}");
+            }
+        }
+
+        private void OnOutputChanged()
+        {
+            // A Visual Studio build restarts us when it finishes; only react to builds VS doesn't know about.
+            if (BuildMonitor.IsBuilding) return;
+            OutputLog.Write($"{Path.GetFileName(_filePath)}: build output changed outside Visual Studio, restarting");
+            Start();
+        }
+
+        /// <summary>Stops the current session (if any); returns the new generation number.</summary>
+        private int StopSession()
+        {
+            _generation++;
+            _pendingFrameTimer?.Stop();
+            _pendingFrameTimer = null;
+            _frameLimiter.Reset();
+            _outputWatcher?.Dispose();
+            _outputWatcher = null;
+            _sessionCts?.Cancel();
+            _sessionCts = null;
+            _session = null;
+            return _generation;
+        }
+
+        private void SetupError(string message, bool waitForProjects = false)
+        {
+            _pane.SetStatus(PreviewStatus.SetupError, message);
+            OutputLog.Write($"{Path.GetFileName(_filePath)}: {message}");
+            if (!waitForProjects) return;
+
+            _waitingForProjects = true;
+            // Right after a solution load, project properties may simply not be evaluated yet: poll for a while.
+            if (DateTime.UtcNow - SolutionMonitor.LastChangeUtc < ProjectLoadRetryWindow && _projectRetries < MaxProjectLoadRetries)
+            {
+                _projectRetries++;
+                _projectRetry.Interval = TimeSpan.FromSeconds(3);
+                _projectRetry.Start();
+            }
+        }
+
+        private void OnProjectsChanged(object sender, EventArgs e)
+        {
+            if (_disposed || !_waitingForProjects) return;
+            _projectRetries = 0;
+            _projectRetry.Stop();
+            _projectRetry.Interval = ProjectLoadSettling; // debounce: solutions raise one event per project
+            _projectRetry.Start();
+        }
+
+        /// <summary>
+        /// A toolbox control dropped onto the preview: it is added to the panel under the mouse, after the element
+        /// that was hit (see XamlLanguageService.CreateElementPlacement).
+        /// </summary>
+        private async Task PlaceControlAsync(string typeFullName, double x, double y)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var session = _session;
+            var language = AvaloniaVs.Language.XamlDocumentLanguage.TryGet(_view.TextBuffer);
+            if (session == null || !session.IsConnected || language == null)
+            {
+                _pane.ShowNotice("The previewer is not running.");
+                return;
+            }
+            var generation = _generation;
+            var result = await session.HitTestAsync(x, y);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (_disposed || generation != _generation) return;
+
+            var hit = result.Hit;
+            var map = _sentMap;
+            var sentSnapshot = _sentSnapshot;
+            if (hit == null || map == null || sentSnapshot == null)
+            {
+                _pane.ShowNotice(result.Error ?? "No element found.");
+                return;
+            }
+            var offset = map.ToOriginalOffset(hit.Line, hit.Column);
+            if (offset == null || offset.Value > sentSnapshot.Length)
+            {
+                _pane.ShowNotice($"{hit.TypeName}: its position is not in this document.");
+                return;
+            }
+            // The document may have changed since it was sent: track the element into the current text.
+            var snapshot = _view.TextBuffer.CurrentSnapshot;
+            var start = sentSnapshot.CreateTrackingPoint(offset.Value, PointTrackingMode.Negative).GetPoint(snapshot);
+            var placement = language.CurrentService.CreateElementPlacement(snapshot.GetText(), start.Position, typeFullName);
+            if (placement.Action == null)
+            {
+                _pane.ShowNotice(placement.Message);
+                return;
+            }
+            using (var edit = _view.TextBuffer.CreateEdit())
+            {
+                foreach (var change in placement.Action.Edits) edit.Replace(change.Offset, change.Length, change.Text);
+                edit.Apply();
+            }
+            _pane.ShowNotice(placement.Message);
+            var current = _view.TextBuffer.CurrentSnapshot;
+            if (placement.NewElementOffset >= 0 && placement.NewElementOffset <= current.Length) MoveCaret(new SnapshotPoint(current, placement.NewElementOffset));
+        }
+
+        /// <summary>Ctrl+Click in the preview: moves the caret to the start tag of the element under the mouse.</summary>
+        private async Task PickElementAsync(double x, double y)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            var session = _session;
+            if (session == null || !session.IsConnected)
+            {
+                _pane.ShowNotice("The previewer is not running.");
+                return;
+            }
+
+            var generation = _generation;
+            var result = await session.HitTestAsync(x, y);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            if (_disposed || generation != _generation) return;
+
+            var hit = result.Hit;
+            var map = _sentMap;
+            var sentSnapshot = _sentSnapshot;
+            if (hit == null || map == null || sentSnapshot == null)
+            {
+                _pane.ShowNotice(result.Error ?? "No element found.");
+                return;
+            }
+            var offset = map.ToOriginalOffset(hit.Line, hit.Column);
+            if (offset == null || offset.Value > sentSnapshot.Length)
+            {
+                _pane.ShowNotice($"{hit.TypeName}: its position is not in this document.");
+                return;
+            }
+
+            _pane.HighlightElement(hit.X, hit.Y, hit.Width, hit.Height, hit.TypeName);
+            // The document may have changed since it was sent: track the position into the current text.
+            var point = sentSnapshot.CreateTrackingPoint(offset.Value, PointTrackingMode.Negative)
+                .GetPoint(_view.TextBuffer.CurrentSnapshot);
+            _selectedElement = point.Snapshot.CreateTrackingPoint(point.Position, PointTrackingMode.Negative);
+            MoveCaret(point);
+        }
+
+        private void MoveCaret(SnapshotPoint point)
+        {
+            _view.Selection.Clear();
+            _view.Caret.MoveTo(point);
+            _view.ViewScroller.EnsureSpanVisible(new SnapshotSpan(point, 0));
+            _view.VisualElement.Focus();
+        }
+
+        private void GoTo(int line, int position)
+        {
+            var snapshot = _view.TextSnapshot;
+            if (line < 1 || line > snapshot.LineCount) return;
+            var textLine = snapshot.GetLineFromLineNumber(line - 1);
+            var point = new SnapshotPoint(snapshot, textLine.Start.Position + Math.Max(0, Math.Min(position - 1, textLine.Length)));
+            _view.Caret.MoveTo(point);
+            _view.ViewScroller.EnsureSpanVisible(new SnapshotSpan(point, 0), EnsureSpanVisibleOptions.AlwaysCenter);
+            _view.VisualElement.Focus();
+        }
+
+        private void OnUi(int generation, Action action)
+        {
+            _dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_disposed && generation == _generation) action();
+            }));
+        }
+
+        private static string FirstLine(string? text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var trimmed = text!.Trim();
+            var newline = trimmed.IndexOfAny(new[] { '\r', '\n' });
+            return newline < 0 ? trimmed : trimmed.Substring(0, newline);
+        }
+
+        private static string Tail(string text, int max) => text.Length <= max ? text : "…" + text.Substring(text.Length - max);
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _editThrottle.Stop();
+            _projectRetry.Stop();
+            SolutionMonitor.ProjectsChanged -= OnProjectsChanged;
+            _view.TextBuffer.Changed -= OnTextChanged;
+            BuildMonitor.BuildStarted -= OnBuildStarted;
+            BuildMonitor.BuildFinished -= OnBuildFinished;
+            StopSession();
+        }
+    }
+}

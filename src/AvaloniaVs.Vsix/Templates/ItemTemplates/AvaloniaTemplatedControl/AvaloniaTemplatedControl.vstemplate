@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
+  <TemplateData>
+    <Name>Avalonia Templated Control</Name>
+    <Description>A lookless TemplatedControl with a default style (.axaml) for its template.</Description>
+    <Icon>Icon.png</Icon>
+    <ProjectType>CSharp</ProjectType>
+    <DefaultName>TemplatedControl1.cs</DefaultName>
+    <SortOrder>30</SortOrder>
+    <ShowByDefault>true</ShowByDefault>
+  </TemplateData>
+  <TemplateContent>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$fileinputname$.cs">TemplatedControl.cs</ProjectItem>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$fileinputname$.axaml">TemplatedControl.axaml</ProjectItem>
+  </TemplateContent>
+</VSTemplate>
