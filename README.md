@@ -53,13 +53,15 @@ tested.**
 
 ## Install
 
-Download the files from the [latest release](../../releases/latest).
+From the marketplaces:
 
-**Visual Studio**: close Visual Studio and double-click `AvaloniaVs.Vsix.vsix`.
+- **Visual Studio**: [avaloniavs – XAML previewer for Avalonia](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs-vs)
+  (or search for "avaloniavs" in Extensions > Manage Extensions).
+- **VS Code**: [tomoyukinakama.avaloniavs](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs)
+  (or `code --install-extension tomoyukinakama.avaloniavs`).
 
-**VS Code**: run `Extensions: Install from VSIX…` and pick `avaloniavs-vscode.vsix`, or
-
-    code --install-extension avaloniavs-vscode.vsix
+Or download the files from the [latest release](../../releases/latest): for Visual Studio, close it and
+double-click `AvaloniaVs.Vsix.vsix`; for VS Code, run `Extensions: Install from VSIX…` and pick `avaloniavs-vscode.vsix`.
 
 Then open an `.axaml` file of a built Avalonia application. In VS Code, run `Avalonia: Show Preview`
 (the application is built automatically the first time).
@@ -98,8 +100,10 @@ MIT, see [LICENSE.md](LICENSE.md). Parts are ported from AvaloniaRider (MIT), se
 Avalonia UI 向けの非公式な XAML プレビューアー兼編集支援ツールです。Visual Studio 2022 / 2026 と Visual Studio Code で
 使えます。プレビューはアプリ自身の Avalonia デザイナーホストが描画します。
 
-- **インストール**: [最新のリリース](../../releases/latest)からファイルを取得します。Visual Studio は
-  `AvaloniaVs.Vsix.vsix` をダブルクリック、VS Code は「VSIX からのインストール」で `avaloniavs-vscode.vsix` を選びます。
+- **インストール**: 拡張機能の画面で「avaloniavs」を検索するか、Marketplace の
+  [Visual Studio 版](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs-vs) /
+  [VS Code 版](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs) から入れます。
+  [リリース](../../releases/latest)の `.vsix` ファイルからも入れられます。
 - **必要なもの**: .NET SDK 8 以降、ビルドできる Avalonia アプリ（Avalonia 12.2 で開発・確認）。
 - **確認している環境**: Windows。言語サーバーと VS Code 拡張は Linux でも確認しています。macOS は未確認です。
 - **主な機能**: ライブプレビュー、プレビューと XAML の相互移動（Ctrl+クリック）、プレビュー上での配置・移動・

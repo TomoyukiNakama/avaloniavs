@@ -1,6 +1,23 @@
-# Avalonia XAML for VS Code (avaloniavs)
+# avaloniavs – XAML previewer for Avalonia
 
-The same engine as the Visual Studio extension, behind a language server (`src/AvaloniaVs.Server`, LSP over stdio):
+An **unofficial** XAML previewer and editing toolkit for [Avalonia UI](https://avaloniaui.net/) in VS Code. The preview
+is drawn by your application's own Avalonia designer host, so what you see is what Avalonia renders. The same engine
+as the [Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs-vs),
+behind a language server.
+
+> Not affiliated with or endorsed by AvaloniaUI OÜ. An early version (0.1.x): please report problems on
+> [GitHub](https://github.com/TomoyukiNakama/avaloniavs/issues).
+
+## Getting started
+
+1. Install the .NET SDK 8 or later (`dotnet` on `PATH`).
+2. Open the folder of an Avalonia application and an `.axaml` file in it.
+3. Run **Avalonia: Show Preview** (or use the button in the editor title bar). The application is built the first
+   time if it has not been built yet.
+
+Developed and tested with Avalonia 12.2 on Windows and Linux; macOS has not been tested.
+
+## Features
 
 - Live preview beside the editor (`Avalonia: Show Preview`, or the button in the editor title bar): rendered by the
   application's own Avalonia designer host, updated as you type; pointer input is forwarded; Ctrl+Click (Cmd+Click)
@@ -30,9 +47,9 @@ The same engine as the Visual Studio extension, behind a language server (`src/A
 
 Snippets and item templates are generated from the Visual Studio extension's files (`npm run assets`).
 
-Requirements: the .NET SDK (8 or later) on PATH, and the application built once (`dotnet build`).
-
 ## Development
+
+The source is at https://github.com/TomoyukiNakama/avaloniavs (folder `vscode`).
 
     npm install
     npm run server     # publishes the language server into ./server
