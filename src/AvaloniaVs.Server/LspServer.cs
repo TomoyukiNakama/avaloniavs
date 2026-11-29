@@ -19,6 +19,7 @@ internal sealed class LspServer
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _diagnosticTimers = new();
     private bool _shutdown;
     private bool _inlayRefresh;
+    private Task _inputChain = Task.CompletedTask;
 
     public LspServer(Stream input, Stream output)
     {
@@ -46,6 +47,14 @@ internal sealed class LspServer
                 // Document changes in order, before anything that follows them: a completion request sent right
                 // after an edit must see that edit. (They only store the text; the work they cause is scheduled.)
                 await DispatchAsync(method, null, parameters).ConfigureAwait(false);
+                continue;
+            }
+            if (method == "avalonia/preview/input")
+            {
+                // Pointer input in the order it was sent, off the read loop: a click is "down" then "up" in two
+                // requests, and on the thread pool the "up" could overtake the "down" (the control then stays pressed).
+                _inputChain = _inputChain.ContinueWith(_ => DispatchAsync(method, id, parameters), CancellationToken.None,
+                    TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
                 continue;
             }
             // Everything else on the thread pool: slow requests (project evaluation) must not block typing.

@@ -402,6 +402,73 @@ public class ServerTests
         await client.RequestAsync("avalonia/preview/stop", new JsonObject { ["uri"] = uri });
     }
 
+    /// <summary>
+    /// VS Code sends a click as two requests, "down" then "up", without waiting in between. The server used to run
+    /// every request on the thread pool, so the "up" could overtake the "down": the click was lost and the control
+    /// stayed pressed. Input requests are now handled in order.
+    /// </summary>
+    [Fact]
+    public async Task Preview_InputRequests_AreHandledInOrder()
+    {
+        if (!Available()) return;
+        using var client = new Client(_out);
+        await client.InitializeAsync(SampleDir);
+        var uri = ToUri(DemoViewPath);
+        var text = File.ReadAllText(DemoViewPath).Replace("\r\n", "\n")
+            .Replace("<TextBlock Classes=\"title\" Text=\"{Binding Title}\" />", "<CheckBox Content=\"Check me\" />");
+        Assert.Contains("<CheckBox Content=\"Check me\" />", text);
+        client.Open(uri, text);
+        await client.RequestAsync("avalonia/preview/start", new JsonObject { ["uri"] = uri, ["scale"] = 1 });
+        var frame = client.WaitFor("avalonia/preview/frame", p => p["width"]!.GetValue<int>() > 0, 90);
+        var pick = await client.RequestAsync("avalonia/preview/pick", new JsonObject { ["uri"] = uri, ["x"] = 26, ["y"] = 32 });
+        Assert.Equal("CheckBox", pick?["type"]?.GetValue<string>());
+
+        // The pixels of the CheckBox's box (16..48, 16..48).
+        static byte[] Box(JsonObject f)
+        {
+            var pixels = Convert.FromBase64String(f["data"]!.GetValue<string>());
+            var width = f["width"]!.GetValue<int>();
+            var box = new byte[32 * 32 * 4];
+            for (var row = 0; row < 32; row++) Array.Copy(pixels, ((16 + row) * width + 16) * 4, box, row * 32 * 4, 32 * 4);
+            return box;
+        }
+        JsonObject Input(string kind, double x, double y) => new JsonObject { ["uri"] = uri, ["kind"] = kind, ["x"] = x, ["y"] = y, ["button"] = "Left" };
+
+        JsonObject Settled()
+        {
+            // The last frame once nothing has changed for a second (hover and press animations are over).
+            var deadline = DateTime.UtcNow.AddSeconds(8);
+            var quietSince = DateTime.UtcNow;
+            while (DateTime.UtcNow < deadline && DateTime.UtcNow - quietSince < TimeSpan.FromSeconds(1))
+            {
+                if (client.Notifications.TryTake(out var n, 100) && n["method"]?.GetValue<string>() == "avalonia/preview/frame")
+                {
+                    frame = (JsonObject)n["params"]!;
+                    quietSince = DateTime.UtcNow;
+                }
+            }
+            return frame;
+        }
+
+        await client.RequestAsync("avalonia/preview/input", Input("move", 300, 250));
+        var states = new List<byte[]> { Box(Settled()) };
+        for (var i = 0; i < 6; i++)
+        {
+            _ = client.RequestAsync("avalonia/preview/input", Input("down", 26, 32));
+            _ = client.RequestAsync("avalonia/preview/input", Input("up", 26, 32));
+            _ = client.RequestAsync("avalonia/preview/input", Input("move", 300, 250));
+            states.Add(Box(Settled()));
+        }
+        await client.RequestAsync("avalonia/preview/stop", new JsonObject { ["uri"] = uri });
+        // Every click toggles: the settled pictures alternate between "unchecked" and "checked" (a lost click repeats
+        // the previous one, a stuck press shows a third picture).
+        for (var i = 1; i < states.Count; i++)
+        {
+            Assert.False(states[i].AsSpan().SequenceEqual(states[i - 1]), $"click {i} did not toggle the CheckBox");
+            if (i >= 2) Assert.True(states[i].AsSpan().SequenceEqual(states[i - 2]), $"click {i} left the CheckBox in another state");
+        }
+    }
+
     [Fact]
     public async Task Preview_FormFactor_AndHosts()
     {
