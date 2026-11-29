@@ -13,6 +13,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace AvaloniaVs.PreviewHost
 {
@@ -257,12 +258,16 @@ namespace AvaloniaVs.PreviewHost
 
         // ------------------------------------------------------------------ input
 
+        /// <summary>AVALONIAVS_TRACE_INPUT=1: log every pointer message (diagnostics).</summary>
+        private static readonly bool TraceInput = Environment.GetEnvironmentVariable("AVALONIAVS_TRACE_INPUT") == "1";
+
         public void Pointer(AvaloniaVs.Previewer.Wire.WirePointerKind kind, double x, double y, int button, int modifiers, double deltaX, double deltaY)
         {
             var window = _window;
             if (window == null) return;
             var point = new Point(x, y);
             var raw = (RawInputModifiers)modifiers;
+            if (TraceInput) Console.WriteLine($"[avaloniavs] input {kind} ({x:0.#}, {y:0.#}) button {button} modifiers {raw}");
             var mouseButton = button switch
             {
                 1 => MouseButton.Right,

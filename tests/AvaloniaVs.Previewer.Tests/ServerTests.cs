@@ -496,8 +496,9 @@ public class ServerTests
         Assert.Contains(Path.Combine(SampleDir, "bin", "Debug", "net8.0", "SampleApp.dll"), commandLine, StringComparison.OrdinalIgnoreCase);
         client.Notify("avalonia/configuration", new JsonObject { ["shadowCopy"] = true });
 
-        // FPS limit: something that animates all the time, counted with and without the limit.
-        client.Change(uri, text.Replace("<TextBlock Classes=\"title\"", "<ProgressBar IsIndeterminate=\"True\" Grid.Row=\"2\" VerticalAlignment=\"Bottom\" /><TextBlock Classes=\"title\""), 2);
+        // FPS limit: something that animates all the time, counted with and without the limit. It goes last, on top of
+        // the ListBox of the same row: the host only sends frames whose pixels changed, a hidden animation sends none.
+        client.Change(uri, text.Replace("</Grid>", "<ProgressBar IsIndeterminate=\"True\" Grid.Row=\"2\" VerticalAlignment=\"Bottom\" /></Grid>"), 2);
         await Task.Delay(2000);
         int Count(int seconds)
         {
@@ -511,7 +512,7 @@ public class ServerTests
             return n;
         }
         var unlimited = Count(3);
-        if (unlimited < 10)
+        if (unlimited < 10 && !OperatingSystem.IsWindows())
         {
             // Seen in a Linux container without a display: the designer host renders the document once and no
             // animation frames, so there is nothing to limit.

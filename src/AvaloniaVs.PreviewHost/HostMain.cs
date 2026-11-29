@@ -72,6 +72,9 @@ namespace AvaloniaVs.PreviewHost
         private static readonly TimeSpan FastInterval = TimeSpan.FromMilliseconds(16);
         private static readonly TimeSpan SlowInterval = TimeSpan.FromMilliseconds(500);
 
+        /// <summary>AVALONIAVS_TRACE_INPUT=1 also logs XAML updates and frames sent (diagnostics).</summary>
+        private static readonly bool Trace = Environment.GetEnvironmentVariable("AVALONIAVS_TRACE_INPUT") == "1";
+
         private readonly PreviewEngine _engine;
         private readonly string _pipeName;
         private readonly CancellationTokenSource _exit = new CancellationTokenSource();
@@ -125,7 +128,8 @@ namespace AvaloniaVs.PreviewHost
                 {
                     var message = await _channel.ReadAsync().ConfigureAwait(false);
                     if (message == null || message.Kind == HostMessageKind.Shutdown) break;
-                    Dispatcher.UIThread.Post(() => Handle(message));
+                    _incoming.Enqueue(message);
+                    Dispatcher.UIThread.Post(Drain);
                 }
             }
             catch (Exception ex)
@@ -134,6 +138,29 @@ namespace AvaloniaVs.PreviewHost
             }
             // The IDE went away: exit.
             Dispatcher.UIThread.Post(() => _exit.Cancel());
+        }
+
+        private readonly System.Collections.Concurrent.ConcurrentQueue<WireReader> _incoming = new System.Collections.Concurrent.ConcurrentQueue<WireReader>();
+        private bool _draining;
+
+        /// <summary>
+        /// Handles the received messages strictly in order. Avalonia.Headless' input methods (MouseDown, ...) run the
+        /// dispatcher's pending jobs first; if each message were its own dispatcher job, a release received right after a
+        /// press would run inside MouseDown, before the press: no click. Re-entrant calls therefore only return, and the
+        /// outer call carries on with the queue.
+        /// </summary>
+        private void Drain()
+        {
+            if (_draining) return;
+            _draining = true;
+            try
+            {
+                while (_incoming.TryDequeue(out var message)) Handle(message);
+            }
+            finally
+            {
+                _draining = false;
+            }
         }
 
         private void Handle(WireReader m)
@@ -147,6 +174,7 @@ namespace AvaloniaVs.PreviewHost
                         var xaml = m.String() ?? "";
                         var assembly = m.String();
                         var projectPath = m.String();
+                        if (Trace) Console.WriteLine($"[avaloniavs] update xaml ({xaml.Length} chars)");
                         var error = _engine.Load(xaml, assembly, projectPath);
                         var reply = new WireWriter(HostMessageKind.XamlResult).Bool(error == null);
                         if (error != null)
@@ -231,6 +259,7 @@ namespace AvaloniaVs.PreviewHost
             _lastPixels = frame.Pixels;
             _lastWidth = frame.Width;
             _lastHeight = frame.Height;
+            if (Trace) Console.WriteLine($"[avaloniavs] frame {_sequence + 1} {frame.Width}x{frame.Height}");
             var message = new WireWriter(HostMessageKind.Frame)
                 .Long(++_sequence).Int(frame.Width).Int(frame.Height).Int(frame.Stride).Double(frame.Scaling).Byte(frame.Format)
                 .Bytes(frame.Pixels, 0, frame.Pixels.Length);
