@@ -34,11 +34,11 @@ public class FrameRateLimiterTests
     }
 
     /// <summary>
-    /// The premise of the FPS limit: the host only renders after an acknowledgement, so holding acks back throttles it.
-    /// Uses an endlessly animating ProgressBar and counts frames received in a fixed window.
+    /// The FPS limit is applied by the own host (it never renders or sends frames over the limit), and animations run in
+    /// the host. Uses an endlessly animating ProgressBar and counts frames received in a fixed window.
     /// </summary>
     [Fact]
-    public async Task HoldingAcknowledgements_ThrottlesTheRealHost()
+    public async Task FrameRateLimit_ThrottlesTheRealHost()
     {
         var repo = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(repo.FullName, "Directory.Build.props"))) repo = repo.Parent!;
@@ -59,20 +59,15 @@ public class FrameRateLimiterTests
 
         async Task<int> CountFrames(int fps)
         {
-            var limiter = new FrameRateLimiter { FramesPerSecond = fps };
             var count = 0;
             var counting = false;
-            using var session = new PreviewerSession(parameters);
+            using var session = new PreviewerSession(parameters) { FrameRateLimit = fps };
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             session.SessionStarted += s => { _ = session.UpdateXamlAsync(animated, "/Animated.axaml"); started.TrySetResult(); };
-            session.FrameReceived += f => _ = Task.Run(async () =>
+            session.FrameReceived += f =>
             {
-                var delay = limiter.GetDelay(DateTime.UtcNow);
-                if (delay > TimeSpan.Zero) await Task.Delay(delay);
-                limiter.MarkPresented(DateTime.UtcNow);
                 if (Volatile.Read(ref counting)) Interlocked.Increment(ref count);
-                await session.AcknowledgeFrameAsync(f);
-            });
+            };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             var run = session.RunAsync(cts.Token);
             await started.Task.WaitAsync(TimeSpan.FromSeconds(30));

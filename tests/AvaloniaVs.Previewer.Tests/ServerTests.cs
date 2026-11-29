@@ -403,7 +403,7 @@ public class ServerTests
     }
 
     [Fact]
-    public async Task Preview_FormFactor_Hosts_AndHtmlMethod()
+    public async Task Preview_FormFactor_AndHosts()
     {
         if (!Available()) return;
         using var client = new Client(_out);
@@ -432,17 +432,6 @@ public class ServerTests
         var host = hosts!.AsArray().Single()!;
         Assert.Equal("SampleApp", host["name"]!.GetValue<string>());
         Assert.True(host["current"]!.GetValue<bool>());
-
-        // HTML method: the designer host serves the preview itself; the client gets its address.
-        while (client.Notifications.TryTake(out _)) { }
-        await client.RequestAsync("avalonia/preview/start", new JsonObject { ["uri"] = uri, ["method"] = "html" });
-        var html = client.WaitFor("avalonia/preview/status", p => p["status"]!.GetValue<string>() == "html", 90);
-        var url = html["url"]!.GetValue<string>();
-        _out.WriteLine("html: " + url);
-        Assert.Equal("SampleApp", html["host"]!.GetValue<string>());
-        using var http = new HttpClient();
-        var page = await http.GetStringAsync(url);
-        Assert.Contains("<html", page, StringComparison.OrdinalIgnoreCase);
 
         await client.RequestAsync("avalonia/preview/stop", new JsonObject { ["uri"] = uri });
     }

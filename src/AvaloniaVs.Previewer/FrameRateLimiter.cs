@@ -3,10 +3,9 @@ using System;
 namespace AvaloniaVs.Previewer
 {
     /// <summary>
-    /// Spaces out frame presentation to at most <see cref="FramesPerSecond"/>. The designer host renders the next frame
-    /// only after the previous one is acknowledged, so delaying "show + acknowledge" throttles the host itself and
-    /// lowers its CPU usage (e.g. for designs with running animations). Port of AvaloniaRider's FPS limit
-    /// (PreviewImageView.doWithFpsLimit).
+    /// Spaces out frame presentation to at most <see cref="FramesPerSecond"/> on the IDE side. The preview host applies
+    /// the same limit itself (<see cref="PreviewerSession.FrameRateLimit"/>), which is what saves CPU; this only smooths
+    /// frames that still arrive early (e.g. right after the limit was changed).
     /// </summary>
     public sealed class FrameRateLimiter
     {

@@ -18,7 +18,6 @@ function serverSettings(): Record<string, unknown> {
         shadowCopy: config.get<boolean>('preview.shadowCopy', true),
         autoBuild: config.get<boolean>('preview.autoBuild', true),
         shadowCopyFolder: config.get<string>('preview.shadowCopyFolder', ''),
-        designerHook: config.get<boolean>('preview.designerHook', true),
         themeTags: config.get<string>('preview.themeTags', 'Window,UserControl'),
         lightThemeStyle: config.get<string>('preview.lightThemeStyle', ''),
         darkThemeStyle: config.get<string>('preview.darkThemeStyle', ''),

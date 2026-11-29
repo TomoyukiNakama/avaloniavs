@@ -89,7 +89,7 @@ namespace AvaloniaVs.Services
     }
 
     /// <summary>
-    /// Finds the projects involved in previewing a XAML file and computes the designer host parameters.
+    /// Finds the projects involved in previewing a XAML file and computes the preview host parameters.
     /// The VS counterpart of AvaloniaRider's AvaloniaRiderProjectModelHost + MsBuildParameterCollector.
     /// </summary>
     internal static class ProjectResolver

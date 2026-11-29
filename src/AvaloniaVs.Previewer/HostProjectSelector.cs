@@ -19,7 +19,7 @@ namespace AvaloniaVs.Previewer
     }
 
     /// <summary>
-    /// Picks the executable project that hosts a XAML file in the previewer. The designer host boots an Avalonia app
+    /// Picks the executable project that hosts a XAML file in the previewer. The preview host boots an Avalonia app
     /// and loads the XAML's assembly into it, so the best host is an app that (transitively) references the XAML's
     /// project. Test projects often reference Avalonia (e.g. Avalonia.Headless) and are executables too, but make
     /// poor hosts, so they only come last.

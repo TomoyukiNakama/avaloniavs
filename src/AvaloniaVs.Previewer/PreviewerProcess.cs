@@ -8,40 +8,44 @@ using System.Text;
 
 namespace AvaloniaVs.Previewer
 {
-    /// <summary>Builds the designer host command line and launches it. Port of AvaloniaPreviewerProcess.kt.</summary>
+    /// <summary>Builds the preview host command line and launches it.</summary>
     public static class PreviewerProcess
     {
-        public static (string FileName, IReadOnlyList<string> Arguments) GetCommandLine(PreviewerParameters p, int bsonPort)
+        /// <summary>
+        /// .NET: <c>dotnet exec --runtimeconfig app.runtimeconfig.json --depsfile app.deps.json AvaloniaVs.PreviewHost.dll ...</c>,
+        /// so the host runs on the app's runtime with the app's Avalonia. .NET Framework: the host exe itself. Either way it
+        /// connects back to the named pipe <paramref name="pipeName"/>. See <see cref="PreviewerParameters.ResolvePreviewHost"/>.
+        /// </summary>
+        public static (string FileName, IReadOnlyList<string> Arguments) GetCommandLine(PreviewerParameters p, string pipeName)
         {
-            var previewerArgs = new List<string> { "--transport", $"tcp-bson://127.0.0.1:{bsonPort}/" };
-            if (p.Method == PreviewerMethod.Html)
-                previewerArgs.AddRange(new[] { "--method", "html", "--html-url", $"http://127.0.0.1:{FindFreePort()}" });
-            else
-                previewerArgs.AddRange(new[] { "--method", "avalonia-remote" });
-            previewerArgs.Add(Path.GetFullPath(p.TargetPath));
-
-            if (p.Runtime == PreviewerRuntime.NetFramework)
-                return (Path.GetFullPath(p.PreviewerPath), previewerArgs);
+            var (hostPath, isExecutable, error) = p.ResolvePreviewHost();
+            if (hostPath == null) throw new InvalidOperationException(error);
+            var hostArgs = new List<string>
+            {
+                "--pipe", pipeName,
+                "--app", Path.GetFullPath(p.TargetPath),
+                "--xaml-compiler", Path.GetFullPath(p.PreviewerPath),
+            };
+            if (p.WaitForDebuggerSeconds > 0)
+                hostArgs.AddRange(new[] { "--wait-for-debugger", p.WaitForDebuggerSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            if (isExecutable) return (Path.GetFullPath(hostPath), hostArgs);
 
             var args = new List<string>
             {
                 "exec",
                 "--runtimeconfig", Path.GetFullPath(p.RuntimeConfigPath),
                 "--depsfile", Path.GetFullPath(p.DepsFilePath),
-                Path.GetFullPath(p.PreviewerPath),
+                Path.GetFullPath(hostPath),
             };
-            args.AddRange(previewerArgs);
+            args.AddRange(hostArgs);
             // A host of the app's architecture: an x86-only app can't be loaded by the x64 dotnet.exe.
             var host = p.DotNetHostPath ?? DotNetHostLocator.ForAssembly(p.TargetPath).HostPath ?? FindDotNetHost();
             return (host, args);
         }
 
-        public static Process Start(PreviewerParameters p, int bsonPort, Action<string>? output) =>
-            Start(p, bsonPort, output, null);
-
-        public static Process Start(PreviewerParameters p, int bsonPort, Action<string>? output, IDictionary<string, string>? environment)
+        public static Process Start(PreviewerParameters p, string pipeName, Action<string>? output)
         {
-            var (fileName, args) = GetCommandLine(p, bsonPort);
+            var (fileName, args) = GetCommandLine(p, pipeName);
             var psi = new ProcessStartInfo(fileName, string.Join(" ", args.Select(QuoteArgument)))
             {
                 UseShellExecute = false,
@@ -56,10 +60,6 @@ namespace AvaloniaVs.Previewer
             psi.EnvironmentVariables.Remove("MSBuildExtensionsPath");
             psi.EnvironmentVariables.Remove("MSBUILD_EXE_PATH");
             psi.EnvironmentVariables.Remove("MSBuildSDKsPath");
-            if (environment != null)
-            {
-                foreach (var pair in environment) psi.EnvironmentVariables[pair.Key] = pair.Value;
-            }
 
             output?.Invoke($"> \"{fileName}\" {psi.Arguments}");
             var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
@@ -70,20 +70,6 @@ namespace AvaloniaVs.Previewer
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             return process;
-        }
-
-        internal static int FindFreePort()
-        {
-            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
-            listener.Start();
-            try
-            {
-                return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
-            }
-            finally
-            {
-                listener.Stop();
-            }
         }
 
         public static string FindDotNetHost()

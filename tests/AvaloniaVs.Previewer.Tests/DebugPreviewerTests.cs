@@ -5,7 +5,7 @@ using Xunit.Abstractions;
 namespace AvaloniaVs.Previewer.Tests;
 
 /// <summary>
-/// "Debug previewer": with WaitForDebuggerSeconds the startup hook holds the host before any app code runs, giving the
+/// "Debug previewer": with WaitForDebuggerSeconds the preview host holds before any app code runs, giving the
 /// IDE time to attach its debugger. Without a debugger it must carry on once the time is up.
 /// </summary>
 [Collection("designer host")] // these launch the real host and measure time: never in parallel
@@ -33,10 +33,8 @@ public class DebugPreviewerTests
             Runtime = PreviewerRuntime.NetCore, PreviewerPath = Path.GetFullPath(props["AvaloniaPreviewerNetCoreToolPath"]),
             TargetDir = props["TargetDir"], TargetName = props["TargetName"], TargetPath = props["TargetPath"],
             XamlAssemblyPath = props["TargetPath"], WorkingDirectory = props["TargetDir"],
-            DesignerHookPath = Path.Combine(RepoRoot, "src", "AvaloniaVs.DesignerHook", "bin", "Debug", "netstandard2.1", ElementInspector.HookFileName),
             WaitForDebuggerSeconds = waitSeconds,
         };
-        Assert.True(File.Exists(parameters.DesignerHookPath), "build src/AvaloniaVs.DesignerHook first");
 
         using var session = new PreviewerSession(parameters);
         var stopwatch = new Stopwatch();

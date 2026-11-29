@@ -1,12 +1,15 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
+using System.IO.Pipes;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AvaloniaVs.Previewer.Protocol;
+using AvaloniaVs.Previewer.Wire;
 
 namespace AvaloniaVs.Previewer
 {
@@ -24,10 +27,12 @@ namespace AvaloniaVs.Previewer
     }
 
     /// <summary>
-    /// One designer host process plus its tcp-bson connection. Combines AvaloniaRider's AvaloniaPreviewerSession
-    /// (socket + message dispatch) and the process half of AvaloniaPreviewerSessionController.
-    /// Events are raised on a background thread; the consumer must marshal to its UI thread and must call
-    /// <see cref="AcknowledgeFrameAsync"/> after showing each frame, otherwise the host stops sending new frames.
+    /// One preview host process (AvaloniaVs.PreviewHost, avaloniavs' own renderer) and its named-pipe connection.
+    /// No TCP port is opened. Events are raised on a background thread; the consumer marshals to its UI thread.
+    /// <para>
+    /// The message classes of <see cref="Protocol"/> are kept as the in-memory model so that the IDE layers did not have to
+    /// change; on the wire they are translated to the host's own protocol (<see cref="Wire"/>).
+    /// </para>
     /// </summary>
     public sealed class PreviewerSession : IDisposable
     {
@@ -37,12 +42,13 @@ namespace AvaloniaVs.Previewer
         private readonly Action<string>? _log;
         private readonly OutputCollector _output = new OutputCollector();
         private readonly CancellationTokenSource _disposeCts = new CancellationTokenSource();
+        private readonly ConcurrentDictionary<int, TaskCompletionSource<ElementHitResult>> _hits =
+            new ConcurrentDictionary<int, TaskCompletionSource<ElementHitResult>>();
 
-        private MessageStream? _stream;
+        private NamedPipeServerStream? _pipe;
+        private WireChannel? _channel;
         private Process? _process;
-        private TcpClient? _client;
-        private TcpListener? _listener;
-        private ElementInspector? _inspector;
+        private int _nextHitId;
 
         public PreviewerSession(PreviewerParameters parameters, Action<string>? log = null)
         {
@@ -53,20 +59,13 @@ namespace AvaloniaVs.Previewer
         public event Action<StartDesignerSessionMessage>? SessionStarted;
         public event Action<FrameMessage>? FrameReceived;
         public event Action<UpdateXamlResultMessage>? XamlResultReceived;
-        public event Action<RequestViewportResizeMessage>? ViewportResizeRequested;
-
-        /// <summary>HTML method only: the host serves the preview at this URL.</summary>
-        public event Action<HtmlTransportStartedMessage>? HtmlTransportStarted;
-
-        /// <summary>
-        /// The designer host can now map elements to source positions (see <see cref="HitTestAsync"/>). Documents sent
-        /// before this don't carry positions: re-send the XAML.
-        /// </summary>
-        public event Action? InspectorReady;
 
         public PreviewerParameters Parameters => _parameters;
-        public bool IsConnected => _stream != null;
+        public bool IsConnected => _channel != null;
         public int? ProcessId => _process?.Id;
+
+        /// <summary>Avalonia version reported by the host (e.g. "12.2.0").</summary>
+        public string? AvaloniaVersion { get; private set; }
 
         /// <summary>Raised (on a background thread) with the host's process id right after it was started.</summary>
         public event Action<int>? ProcessStarted;
@@ -78,59 +77,68 @@ namespace AvaloniaVs.Previewer
             var token = linked.Token;
             var result = new PreviewerExitInfo();
 
-            _listener = new TcpListener(IPAddress.Loopback, 0);
-            _listener.Start();
-            var port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-            _log?.Invoke($"Listening for the designer host on 127.0.0.1:{port}");
+            var (hostPath, _, hostError) = _parameters.ResolvePreviewHost();
+            if (hostPath == null)
+            {
+                _output.Append(hostError ?? "This application cannot be previewed.");
+                return Finish(result, token);
+            }
+            if (!File.Exists(hostPath))
+            {
+                _output.Append($"The preview host is missing: {hostPath}. Reinstall avaloniavs.");
+                return Finish(result, token);
+            }
+
+            var pipeName = "avaloniavs-preview-" + Guid.NewGuid().ToString("N");
+            _pipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
+                inBufferSize: 64 * 1024, outBufferSize: 64 * 1024);
+            _log?.Invoke($"Waiting for the preview host on pipe {pipeName}");
 
             using var registration = token.Register(Shutdown);
             try
             {
                 try
                 {
-                    _process = PreviewerProcess.Start(_parameters, port, line =>
+                    _process = PreviewerProcess.Start(_parameters, pipeName, line =>
                     {
                         _output.Append(line);
                         _log?.Invoke(line);
-                    }, CreateInspectorEnvironment());
+                    });
                 }
                 catch (Exception ex) when (PolicyBlockDiagnostics.IsPolicyBlock(ex))
                 {
                     // e.g. AppLocker refusing dotnet.exe: report it like a host failure, with advice.
-                    _output.Append($"The designer host could not be started: {ex.Message}");
-                    _log?.Invoke($"The designer host could not be started: {ex.Message}");
+                    _output.Append($"The preview host could not be started: {ex.Message}");
+                    _log?.Invoke($"The preview host could not be started: {ex.Message}");
                     return Finish(result, token);
                 }
                 ProcessStarted?.Invoke(_process.Id);
                 var exitTask = WaitForExitAsync(_process);
-                var acceptTask = _listener.AcceptTcpClientAsync();
+                var connectTask = _pipe.WaitForConnectionAsync(token);
 
                 var connectTimeout = ConnectTimeout + TimeSpan.FromSeconds(Math.Max(0, _parameters.WaitForDebuggerSeconds));
-                var first = await Task.WhenAny(acceptTask, exitTask, Task.Delay(connectTimeout, token)).ConfigureAwait(false);
-                if (first != acceptTask || acceptTask.Status != TaskStatus.RanToCompletion)
+                var first = await Task.WhenAny(connectTask, exitTask, Task.Delay(connectTimeout, token)).ConfigureAwait(false);
+                if (first != connectTask || connectTask.Status != TaskStatus.RanToCompletion)
                 {
                     if (!token.IsCancellationRequested && first != exitTask)
-                        _output.Append($"The designer host did not connect within {connectTimeout.TotalSeconds:0} s.");
+                        _output.Append($"The preview host did not connect within {connectTimeout.TotalSeconds:0} s.");
                     return Finish(result, token);
                 }
 
-                _listener.Stop();
-                _client = acceptTask.Result;
-                _client.NoDelay = true;
-                _stream = new MessageStream(_client.GetStream());
+                var channel = new WireChannel(_pipe);
                 result.Connected = true;
-                _log?.Invoke("Designer host connected.");
+                _log?.Invoke("Preview host connected.");
 
                 try
                 {
-                    await ReadLoopAsync(_stream, token).ConfigureAwait(false);
+                    await ReadLoopAsync(channel, token).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException || ex is OperationCanceledException)
+                catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is InvalidDataException)
                 {
-                    if (!token.IsCancellationRequested) _log?.Invoke($"Designer connection closed: {ex.Message}");
+                    if (!token.IsCancellationRequested) _log?.Invoke($"Preview host connection closed: {ex.Message}");
                 }
 
-                // The socket is gone; give the process a moment to exit on its own so we can report its exit code.
+                // The pipe is gone; give the process a moment to exit on its own so we can report its exit code.
                 await Task.WhenAny(exitTask, Task.Delay(2000)).ConfigureAwait(false);
                 return Finish(result, token);
             }
@@ -163,162 +171,230 @@ namespace AvaloniaVs.Previewer
             return result;
         }
 
-        private async Task ReadLoopAsync(MessageStream stream, CancellationToken ct)
+        private async Task ReadLoopAsync(WireChannel channel, CancellationToken ct)
         {
+            // The host speaks first (Started); only then is the channel usable for sending.
             while (!ct.IsCancellationRequested)
             {
-                var (typeId, message) = await stream.ReadAsync(ct).ConfigureAwait(false);
-                if (typeId == Guid.Empty) return; // end of stream
+                var m = await channel.ReadAsync(ct).ConfigureAwait(false);
+                if (m == null) return; // end of stream
 
-                switch (message)
+                switch (m.Kind)
                 {
-                    case FrameMessage frame:
+                    case HostMessageKind.Started:
+                    {
+                        var version = m.Int();
+                        AvaloniaVersion = m.String();
+                        if (version != HostWireConstants.ProtocolVersion)
+                        {
+                            _output.Append($"The preview host speaks protocol {version}, expected {HostWireConstants.ProtocolVersion}.");
+                            return;
+                        }
+                        _channel = channel;
+                        _log?.Invoke($"Preview host started (Avalonia {AvaloniaVersion}).");
+                        if (_frameRateLimit > 0) await SendWireAsync(new WireWriter(HostMessageKind.FrameRate).Int(_frameRateLimit)).ConfigureAwait(false);
+                        SessionStarted?.Invoke(new StartDesignerSessionMessage { SessionId = _process?.Id.ToString() ?? "" });
+                        break;
+                    }
+                    case HostMessageKind.Frame:
+                    {
+                        var frame = new FrameMessage
+                        {
+                            SequenceId = m.Long(),
+                            Width = m.Int(),
+                            Height = m.Int(),
+                            Stride = m.Int(),
+                        };
+                        var scaling = m.Double();
+                        frame.Format = m.Byte() == 1 ? PixelFormat.Rgba8888 : PixelFormat.Bgra8888;
+                        frame.DpiX = frame.DpiY = 96 * scaling;
+                        frame.Data = m.Bytes();
                         FrameReceived?.Invoke(frame);
                         break;
-                    case StartDesignerSessionMessage started:
-                        await SendAsync(new ClientSupportedPixelFormatsMessage
+                    }
+                    case HostMessageKind.XamlResult:
+                    {
+                        var ok = m.Bool();
+                        var message = new UpdateXamlResultMessage();
+                        if (!ok)
                         {
-                            Formats = new[] { PixelFormat.Bgra8888, PixelFormat.Rgba8888 },
-                        }).ConfigureAwait(false);
-                        SessionStarted?.Invoke(started);
+                            var text = m.String();
+                            var type = m.String();
+                            var line = m.Int();
+                            var column = m.Int();
+                            var details = m.String();
+                            message.Error = details ?? text;
+                            message.Exception = new ExceptionDetails
+                            {
+                                ExceptionType = type,
+                                Message = text,
+                                LineNumber = line > 0 ? line : (int?)null,
+                                LinePosition = column > 0 ? column : (int?)null,
+                            };
+                        }
+                        XamlResultReceived?.Invoke(message);
                         break;
-                    case UpdateXamlResultMessage xamlResult:
-                        await OnUpdateFinishedAsync(xamlResult.Error == null && xamlResult.Exception == null).ConfigureAwait(false);
-                        XamlResultReceived?.Invoke(xamlResult);
+                    }
+                    case HostMessageKind.HitResult:
+                    {
+                        var id = m.Int();
+                        ElementHitResult hit;
+                        if (m.Bool())
+                        {
+                            hit = new ElementHitResult
+                            {
+                                Hit = new ElementHit
+                                {
+                                    Line = m.Int(),
+                                    Column = m.Int(),
+                                    X = m.Double(),
+                                    Y = m.Double(),
+                                    Width = m.Double(),
+                                    Height = m.Double(),
+                                    TypeName = m.String() ?? "",
+                                },
+                            };
+                        }
+                        else
+                        {
+                            hit = new ElementHitResult { Error = m.String() ?? "No element found." };
+                        }
+                        if (_hits.TryRemove(id, out var tcs)) tcs.TrySetResult(hit);
                         break;
-                    case RequestViewportResizeMessage resize:
-                        ViewportResizeRequested?.Invoke(resize);
-                        break;
-                    case HtmlTransportStartedMessage html:
-                        HtmlTransportStarted?.Invoke(html);
-                        break;
-                    case null:
-                        _log?.Invoke($"Ignored designer message {typeId}");
+                    }
+                    default:
+                        _log?.Invoke($"Ignored preview host message {m.Kind}");
                         break;
                 }
             }
         }
 
-        public async Task SendAsync(OutgoingMessage message)
+        private async Task SendWireAsync(WireWriter message)
         {
-            var stream = _stream;
-            if (stream == null) return;
+            var channel = _channel;
+            if (channel == null) return;
             try
             {
-                await stream.WriteAsync(message, _disposeCts.Token).ConfigureAwait(false);
+                await channel.SendAsync(message, _disposeCts.Token).ConfigureAwait(false);
             }
-            catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException || ex is OperationCanceledException)
+            catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is InvalidOperationException)
             {
-                _log?.Invoke($"Failed to send {message.GetType().Name}: {ex.Message}");
+                _log?.Invoke($"Failed to send {message.Kind}: {ex.Message}");
             }
         }
+
+        /// <summary>Sends a designer-protocol message, translated to the host protocol. Messages the host doesn't need are dropped.</summary>
+        public Task SendAsync(OutgoingMessage message)
+        {
+            switch (message)
+            {
+                case UpdateXamlMessage update:
+                    return SendWireAsync(new WireWriter(HostMessageKind.UpdateXaml)
+                        .String(update.Xaml).String(update.AssemblyPath).String(update.XamlFileProjectPath));
+                case ClientRenderInfoMessage info:
+                    return SendWireAsync(new WireWriter(HostMessageKind.RenderInfo).Double(info.DpiX / 96.0));
+                case PointerMovedEventMessage moved:
+                    return SendPointerAsync(WirePointerKind.Move, moved, MouseButton.None, 0, 0);
+                case PointerPressedEventMessage pressed:
+                    return SendPointerAsync(WirePointerKind.Press, pressed, pressed.Button, 0, 0);
+                case PointerReleasedEventMessage released:
+                    return SendPointerAsync(WirePointerKind.Release, released, released.Button, 0, 0);
+                case ScrollEventMessage scroll:
+                    return SendPointerAsync(WirePointerKind.Wheel, scroll, MouseButton.None, scroll.DeltaX, scroll.DeltaY);
+                default:
+                    // Pixel formats, viewport allocation, frame acknowledgements: the own host doesn't need them.
+                    return Task.CompletedTask;
+            }
+        }
+
+        private Task SendPointerAsync(WirePointerKind kind, PointerEventMessageBase m, MouseButton button, double dx, double dy)
+        {
+            var wireButton = button switch
+            {
+                MouseButton.Right => 1,
+                MouseButton.Middle => 2,
+                _ => 0,
+            };
+            return SendWireAsync(new WireWriter(HostMessageKind.Pointer)
+                .Byte((byte)kind).Double(m.X).Double(m.Y).Int(wireButton).Int(ToRawModifiers(m.Modifiers)).Double(dx).Double(dy));
+        }
+
+        /// <summary>Avalonia's RawInputModifiers flags.</summary>
+        internal static int ToRawModifiers(IEnumerable<InputModifiers> modifiers)
+        {
+            var raw = 0;
+            foreach (var m in modifiers)
+            {
+                raw |= m switch
+                {
+                    InputModifiers.Alt => 1,
+                    InputModifiers.Control => 2,
+                    InputModifiers.Shift => 4,
+                    InputModifiers.Windows => 8,
+                    InputModifiers.LeftMouseButton => 16,
+                    InputModifiers.RightMouseButton => 32,
+                    InputModifiers.MiddleMouseButton => 64,
+                    _ => 0,
+                };
+            }
+            return raw;
+        }
+
+        private int _frameRateLimit;
+
+        /// <summary>
+        /// Most frames per second the host sends (0 = as fast as it renders, about 60). Applied by the host, so frames
+        /// over the limit are never rendered or transferred.
+        /// </summary>
+        public int FrameRateLimit
+        {
+            get => _frameRateLimit;
+            set
+            {
+                if (_frameRateLimit == value) return;
+                _frameRateLimit = value;
+                _ = SendWireAsync(new WireWriter(HostMessageKind.FrameRate).Int(Math.Max(0, value)));
+            }
+        }
+
+        /// <summary>Keyboard input for the preview (Avalonia <c>Key</c> values and RawInputModifiers flags).</summary>
+        public Task SendKeyAsync(WireKeyKind kind, int key, int rawModifiers, string? text = null) =>
+            SendWireAsync(new WireWriter(HostMessageKind.Key).Byte((byte)kind).Int(key).Int(rawModifiers).String(text));
 
         /// <summary>Finds the document element at (x, y), in logical coordinates of the previewed content.</summary>
-        public Task<ElementHitResult> HitTestAsync(double x, double y)
+        public async Task<ElementHitResult> HitTestAsync(double x, double y)
         {
-            var inspector = _inspector;
-            if (inspector == null)
-            {
-                var reason = _parameters.Runtime == PreviewerRuntime.NetFramework
-                    ? "Going to elements is not supported for .NET Framework projects."
-                    : "The element inspector is not available.";
-                return Task.FromResult(new ElementHitResult { Error = reason });
-            }
-            return inspector.HitTestAsync(x, y, TimeSpan.FromSeconds(5));
+            if (_channel == null) return new ElementHitResult { Error = "The previewer is not connected (yet)." };
+            var id = Interlocked.Increment(ref _nextHitId);
+            var tcs = new TaskCompletionSource<ElementHitResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _hits[id] = tcs;
+            await SendWireAsync(new WireWriter(HostMessageKind.HitTest).Int(id).Double(x).Double(y)).ConfigureAwait(false);
+            var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(5))).ConfigureAwait(false);
+            _hits.TryRemove(id, out _);
+            return done == tcs.Task ? tcs.Task.Result : new ElementHitResult { Error = "The previewer did not answer." };
         }
 
-        /// <summary>Must match AvaloniaVs.DesignerHook.Wire.WaitForDebuggerVariable.</summary>
-        internal const string WaitForDebuggerVariable = "AVALONIAVS_WAIT_FOR_DEBUGGER";
-        internal const string WaitForDebuggerAssemblyVariable = "AVALONIAVS_WAIT_FOR_DEBUGGER_ASSEMBLY";
-
-        private System.Collections.Generic.Dictionary<string, string>? CreateInspectorEnvironment()
-        {
-            var hook = _parameters.DesignerHookPath;
-            if (_parameters.Runtime != PreviewerRuntime.NetCore || string.IsNullOrEmpty(hook) || !File.Exists(hook))
-                return null;
-            _inspector = new ElementInspector(_log);
-            _inspector.Ready += () => InspectorReady?.Invoke();
-            var existing = Environment.GetEnvironmentVariable("DOTNET_STARTUP_HOOKS");
-            var environment = new System.Collections.Generic.Dictionary<string, string>
-            {
-                ["DOTNET_STARTUP_HOOKS"] = string.IsNullOrEmpty(existing) ? hook! : existing + Path.PathSeparator + hook,
-                [ElementInspector.PipeVariable] = _inspector.PipeName,
-            };
-            if (_parameters.WaitForDebuggerSeconds > 0)
-            {
-                environment[WaitForDebuggerVariable] = _parameters.WaitForDebuggerSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                environment[WaitForDebuggerAssemblyVariable] = Path.GetFileNameWithoutExtension(_parameters.TargetPath);
-            }
-            return environment;
-        }
-
-        // Every XAML update makes the host create a new window, whose frame numbers start again at 1. An
-        // acknowledgement for a frame of the old window that reaches the new one makes it believe that a frame is
-        // still unacknowledged, and it never renders: the preview freezes. So while an update is under way (sent,
-        // result not received yet) acknowledgements are held back: dropped when the update succeeded (the old window
-        // is gone), sent when it failed (the old window stays).
-        private readonly object _ackLock = new object();
-        private int _pendingUpdates;
-        private DateTime _lastUpdateSent;
-        private FrameMessage? _heldAck;
-
-        public Task UpdateXamlAsync(string xaml, string xamlFileProjectPath)
-        {
-            lock (_ackLock)
-            {
-                _pendingUpdates++;
-                _lastUpdateSent = DateTime.UtcNow;
-            }
-            return SendAsync(new UpdateXamlMessage
+        public Task UpdateXamlAsync(string xaml, string xamlFileProjectPath) =>
+            SendAsync(new UpdateXamlMessage
             {
                 Xaml = xaml,
                 AssemblyPath = _parameters.XamlAssemblyPath,
                 XamlFileProjectPath = xamlFileProjectPath,
             });
-        }
-
-        /// <summary>The result of an update arrived: decide what happens to a held acknowledgement.</summary>
-        private async Task OnUpdateFinishedAsync(bool succeeded)
-        {
-            FrameMessage? held;
-            lock (_ackLock)
-            {
-                if (_pendingUpdates > 0) _pendingUpdates--;
-                held = _heldAck;
-                if (succeeded || _pendingUpdates == 0) _heldAck = null;
-                if (succeeded || _pendingUpdates > 0) held = null;
-            }
-            if (held != null) await SendAsync(new FrameReceivedMessage { SequenceId = held.SequenceId }).ConfigureAwait(false);
-        }
 
         public Task SendDpiAsync(double dpi) => SendAsync(new ClientRenderInfoMessage { DpiX = dpi, DpiY = dpi });
 
-        /// <summary>
-        /// Tells the host that a frame was shown, so that it renders the next one. False when the acknowledgement
-        /// was held back because an XAML update is under way (see <see cref="UpdateXamlAsync"/>).
-        /// </summary>
-        public async Task<bool> AcknowledgeFrameAsync(FrameMessage frame)
-        {
-            lock (_ackLock)
-            {
-                // (An update whose result never came must not freeze the preview for good.)
-                if (_pendingUpdates > 0 && DateTime.UtcNow - _lastUpdateSent > TimeSpan.FromSeconds(5)) _pendingUpdates = 0;
-                if (_pendingUpdates > 0)
-                {
-                    _heldAck = frame;
-                    return false;
-                }
-            }
-            await SendAsync(new FrameReceivedMessage { SequenceId = frame.SequenceId }).ConfigureAwait(false);
-            return true;
-        }
-
         private void Shutdown()
         {
-            try { _listener?.Stop(); } catch { /* ignore */ }
-            try { _client?.Close(); } catch { /* ignore */ }
-            try { _inspector?.Dispose(); } catch { /* ignore */ }
-            _stream = null;
+            var channel = _channel;
+            _channel = null;
+            if (channel != null)
+            {
+                try { channel.SendAsync(new WireWriter(HostMessageKind.Shutdown)).Wait(500); } catch { /* ignore */ }
+            }
+            try { _pipe?.Dispose(); } catch { /* ignore */ }
+            foreach (var pending in _hits.Values) pending.TrySetResult(new ElementHitResult { Error = "The previewer was closed." });
+            _hits.Clear();
             var process = _process;
             if (process != null) PreviewerProcess.KillTree(process);
         }

@@ -48,14 +48,16 @@ public class CommandLineTests
         {
             Runtime = PreviewerRuntime.NetCore, PreviewerPath = @"C:\nuget\designer\Avalonia.Designer.HostApp.dll",
             TargetDir = @"C:\app\bin\", TargetName = "App", TargetPath = @"C:\app\bin\App.dll", DotNetHostPath = "dotnet.exe",
+            PreviewHostPath = @"C:\ext\PreviewHost\AvaloniaVs.PreviewHost.dll",
         };
-        var (file, args) = PreviewerProcess.GetCommandLine(p, 1234);
+        var (file, args) = PreviewerProcess.GetCommandLine(p, "pipe1");
         Assert.Equal("dotnet.exe", file);
+        // The app's runtimeconfig/deps.json with avaloniavs' own host; a named pipe, no TCP port.
         Assert.Equal(new[]
         {
             "exec", "--runtimeconfig", @"C:\app\bin\App.runtimeconfig.json", "--depsfile", @"C:\app\bin\App.deps.json",
-            @"C:\nuget\designer\Avalonia.Designer.HostApp.dll",
-            "--transport", "tcp-bson://127.0.0.1:1234/", "--method", "avalonia-remote", @"C:\app\bin\App.dll",
+            @"C:\ext\PreviewHost\AvaloniaVs.PreviewHost.dll",
+            "--pipe", "pipe1", "--app", @"C:\app\bin\App.dll", "--xaml-compiler", @"C:\nuget\designer\Avalonia.Designer.HostApp.dll",
         }, args);
     }
 

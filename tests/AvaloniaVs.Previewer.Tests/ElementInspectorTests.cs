@@ -61,14 +61,12 @@ public class ElementInspectorIntegrationTests
     public async Task CtrlClick_FindsElementSourcePositions()
     {
         var sample = Path.Combine(RepoRoot, "samples", "SampleApp", "SampleApp.csproj");
-        var hook = Path.Combine(RepoRoot, "src", "AvaloniaVs.DesignerHook", "bin", "Debug", "netstandard2.1", ElementInspector.HookFileName);
         var parameters = GetParameters(sample);
-        if (!File.Exists(parameters.TargetPath) || !File.Exists(hook))
+        if (!File.Exists(parameters.TargetPath))
         {
-            _out.WriteLine("SKIPPED: build samples/SampleApp and src/AvaloniaVs.DesignerHook first.");
+            _out.WriteLine("SKIPPED: build samples/SampleApp first.");
             return;
         }
-        parameters.DesignerHookPath = hook;
 
         var xaml = File.ReadAllText(Path.Combine(RepoRoot, "samples", "SampleApp", "Views", "MainWindow.axaml"));
         // Dark theme injection shifts the lines the designer sees: the map must undo that.
@@ -76,29 +74,18 @@ public class ElementInspectorIntegrationTests
 
         using var session = new PreviewerSession(parameters, line => _out.WriteLine("[host] " + line));
         var results = new System.Collections.Concurrent.BlockingCollection<UpdateXamlResultMessage>();
-        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         session.SessionStarted += started =>
         {
             _ = session.SendDpiAsync(96);
             _ = session.UpdateXamlAsync(sent, "/Views/MainWindow.axaml");
         };
-        session.FrameReceived += f => _ = session.AcknowledgeFrameAsync(f);
         session.XamlResultReceived += r => results.Add(r);
-        session.InspectorReady += () =>
-        {
-            _ = session.UpdateXamlAsync(sent, "/Views/MainWindow.axaml");
-            ready.TrySetResult(true);
-        };
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var run = session.RunAsync(cts.Token);
-        var first = await Task.WhenAny(ready.Task, run, Task.Delay(TimeSpan.FromSeconds(60)));
-        Assert.True(first == ready.Task, "inspector never became ready: " + (run.IsCompleted ? run.Result.Output : "timeout"));
 
-        // Wait for a successful load done after the hook was installed.
-        UpdateXamlResultMessage ok = null;
-        while (results.TryTake(out var r, TimeSpan.FromSeconds(30))) { ok = r; if (results.Count == 0) break; }
-        Assert.NotNull(ok);
+        // The own host records source positions from the very first document: no hook, no second load.
+        Assert.True(results.TryTake(out var ok, TimeSpan.FromSeconds(60)), "no XAML result: " + (run.IsCompleted ? run.Result.Output : "timeout"));
         Assert.Null(ok.Error);
         await Task.Delay(500); // layout
 

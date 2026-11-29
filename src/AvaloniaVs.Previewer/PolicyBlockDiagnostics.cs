@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace AvaloniaVs.Previewer
 {
     /// <summary>
-    /// Recognises designer host failures caused by machine policy (AppLocker / Software Restriction Policies, Windows
+    /// Recognises preview host failures caused by machine policy (AppLocker / Software Restriction Policies, Windows
     /// Defender Application Control, antivirus) and explains what can be changed. Matching uses the language-neutral
     /// error codes, so it also works on localised Windows.
     /// </summary>
@@ -40,11 +40,11 @@ namespace AvaloniaVs.Previewer
         {
             var text = output ?? "";
             var hint = "It looks like a security policy (AppLocker / Application Control / antivirus) blocked the previewer.";
-            var hook = parameters.DesignerHookPath;
-            if (!string.IsNullOrEmpty(hook) && text.IndexOf(System.IO.Path.GetFileNameWithoutExtension(hook), StringComparison.OrdinalIgnoreCase) >= 0)
-                hint += "\n- The Ctrl+Click helper (" + System.IO.Path.GetFileName(hook) + ") was blocked: turn off \"Ctrl+Click helper (startup hook)\" in the options.";
+            var host = parameters.PreviewHostPath;
+            if (!string.IsNullOrEmpty(host) && text.IndexOf(System.IO.Path.GetFileNameWithoutExtension(host), StringComparison.OrdinalIgnoreCase) >= 0)
+                hint += "\n- avaloniavs' preview host (" + host + ") was blocked: ask your administrator to allow it (it is part of the extension).";
             hint += "\n- If running code from %TEMP% is not allowed: set \"Shadow copy folder\" to an allowed folder, or turn off \"Use shadow copy\" to run from the build output.";
-            hint += "\n- Otherwise ask your administrator to allow dotnet.exe, Avalonia.Designer.HostApp.dll and your app's build output (see docs/ENTERPRISE.md).";
+            hint += "\n- Otherwise ask your administrator to allow dotnet.exe, AvaloniaVs.PreviewHost.dll, Avalonia.Designer.HostApp.dll and your app's build output (see docs/ENTERPRISE.md).";
             return hint;
         }
     }

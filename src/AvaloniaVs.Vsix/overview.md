@@ -1,10 +1,10 @@
 # avaloniavs – XAML previewer for Avalonia
 
 An **unofficial** XAML previewer and editing toolkit for [Avalonia UI](https://avaloniaui.net/) in Visual Studio 2022
-and 2026. The preview is drawn by your application's own Avalonia designer host, so what you see is what Avalonia
-renders.
+and 2026. The preview is rendered with your application's own Avalonia (in avaloniavs' own preview host,
+connected over a named pipe, no TCP), so what you see is what Avalonia renders.
 
-> Not affiliated with or endorsed by AvaloniaUI OÜ. An early version (0.1.x): please report problems on
+> Not affiliated with or endorsed by AvaloniaUI OÜ. An early version (0.x): please report problems on
 > [GitHub](https://github.com/TomoyukiNakama/avaloniavs/issues).
 
 ## Features

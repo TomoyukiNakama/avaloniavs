@@ -1,11 +1,11 @@
 # avaloniavs – XAML previewer for Avalonia
 
 An **unofficial** XAML previewer and editing toolkit for [Avalonia UI](https://avaloniaui.net/) in VS Code. The preview
-is drawn by your application's own Avalonia designer host, so what you see is what Avalonia renders. The same engine
+is rendered with your application's own Avalonia (in avaloniavs' own preview host, no TCP), so what you see is what Avalonia renders. The same engine
 as the [Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs-vs),
 behind a language server.
 
-> Not affiliated with or endorsed by AvaloniaUI OÜ. An early version (0.1.x): please report problems on
+> Not affiliated with or endorsed by AvaloniaUI OÜ. An early version (0.x): please report problems on
 > [GitHub](https://github.com/TomoyukiNakama/avaloniavs/issues).
 
 ## Getting started
@@ -20,10 +20,9 @@ Developed and tested with Avalonia 12.2 on Windows and Linux; macOS has not been
 ## Features
 
 - Live preview beside the editor (`Avalonia: Show Preview`, or the button in the editor title bar): rendered by the
-  application's own Avalonia designer host, updated as you type; pointer input is forwarded; Ctrl+Click (Cmd+Click)
+  application's own Avalonia (in avaloniavs' own preview host, no TCP), updated as you type; pointer input is forwarded; Ctrl+Click (Cmd+Click)
   an element to go to its markup; XAML errors with a link to the line. Toolbar: host application (when several can
   host the document), zoom (also Ctrl+Wheel), theme variant, form factor (phone, tablet, 720p ...) with rotation.
-  `avaloniavs.preview.method: html` shows the designer host's own web page in the browser instead.
 - Completion, hover, go to definition, diagnostics (AVS001...) with quick fixes, refactorings, outline/breadcrumbs,
   colour swatches, markup-extension colouring, new event handlers in the code-behind.
 - "S" after elements that styles of the document apply to (hover: the styles and setters; Ctrl+Click: go to the style).

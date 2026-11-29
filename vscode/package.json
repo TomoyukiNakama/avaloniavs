@@ -2,7 +2,7 @@
   "name": "avaloniavs",
   "displayName": "avaloniavs – XAML previewer for Avalonia",
   "description": "Unofficial live XAML previewer and editing tools for Avalonia UI: preview rendered by your application, Ctrl+Click to the markup, move and resize in the preview, completion, diagnostics, refactorings. Not affiliated with AvaloniaUI.",
-  "version": "0.1.18",
+  "version": "0.2.0",
   "publisher": "tomoyukinakama",
   "icon": "images/icon.png",
   "preview": true,
@@ -197,19 +197,6 @@
           "default": true,
           "description": "Show an \"S\" after elements that styles of the document apply to (hover for the styles, Ctrl+Click to go to the first one)."
         },
-        "avaloniavs.preview.method": {
-          "type": "string",
-          "enum": [
-            "remote",
-            "html"
-          ],
-          "default": "remote",
-          "enumDescriptions": [
-            "The preview is drawn in the editor (frames sent by the designer host).",
-            "The designer host serves the preview as a web page, shown in the browser."
-          ],
-          "description": "How the preview is transported."
-        },
         "avaloniavs.preview.defaultZoom": {
           "type": "string",
           "enum": [
@@ -246,11 +233,6 @@
           "type": "string",
           "default": "",
           "description": "Where the shadow copies are created (environment variables such as %LOCALAPPDATA% are expanded). Empty: <temp>/avaloniavs-previewer-shadow. Change it when a security policy forbids running code from the temp folder."
-        },
-        "avaloniavs.preview.designerHook": {
-          "type": "boolean",
-          "default": true,
-          "description": "Load the Ctrl+Click helper (AvaloniaVs.DesignerHook.dll) into the previewer through DOTNET_STARTUP_HOOKS. Turn it off if a security policy blocks it; the preview keeps working without Ctrl+Click."
         },
         "avaloniavs.preview.themeTags": {
           "type": "string",

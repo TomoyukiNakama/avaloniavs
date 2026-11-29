@@ -140,10 +140,6 @@ namespace AvaloniaVs.Editor
                 () => DebugRequested?.Invoke(this, EventArgs.Empty));
             _debugButton.Visibility = Visibility.Collapsed;
             toolbar.Children.Add(_debugButton);
-            _browserButton = MakeButton("Open in browser", "Open the HTML preview in your browser",
-                () => { if (_htmlUri != null) OpenInBrowser(_htmlUri); });
-            _browserButton.Visibility = Visibility.Collapsed;
-            toolbar.Children.Add(_browserButton);
             _detachButton = MakeButton("⧉", "Show the preview in a separate window", () => DetachToggleRequested?.Invoke(this, EventArgs.Empty));
             toolbar.Children.Add(_detachButton);
             toolbar.Children.Add(_notice);
@@ -342,38 +338,6 @@ namespace AvaloniaVs.Editor
         public event EventHandler? DebugRequested;
         public event EventHandler? DetachToggleRequested;
 
-        private Button? _browserButton;
-        private string? _htmlUri;
-
-        /// <summary>HTML previewer method: there are no frames here, the host serves the preview at <paramref name="uri"/>.</summary>
-        public void ShowHtmlPreview(string? uri)
-        {
-            _htmlUri = uri;
-            if (_browserButton != null) _browserButton.Visibility = uri != null ? Visibility.Visible : Visibility.Collapsed;
-            if (uri == null) return;
-            _bitmap = null;
-            _image.Source = null;
-            _placeholder.Text = HtmlPlaceholder!;
-            _placeholder.Visibility = Visibility.Visible;
-        }
-
-        // Kept by SetStatus too: the host announces the URL before the session-started status update.
-        private string? HtmlPlaceholder => _htmlUri == null
-            ? null
-            : $"The preview is served as a web page (Previewer method: Html):\n{_htmlUri}\n\nUse \"Open in browser\" to view it.";
-
-        public static void OpenInBrowser(string uri)
-        {
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true });
-            }
-            catch (Exception)
-            {
-                // No default browser: the URL is shown in the pane.
-            }
-        }
-
         private Button? _detachButton;
 
         /// <summary>Updates the detach button for the pane's current host (editor margin or separate window).</summary>
@@ -444,7 +408,7 @@ namespace AvaloniaVs.Editor
             _statusText.ToolTip = message;
 
             var showPlaceholder = _bitmap == null || status == PreviewStatus.NeedsBuild || status == PreviewStatus.SetupError;
-            _placeholder.Text = showPlaceholder ? message ?? (status == PreviewStatus.Starting ? "Starting the Avalonia previewer…" : HtmlPlaceholder ?? "") : "";
+            _placeholder.Text = showPlaceholder ? message ?? (status == PreviewStatus.Starting ? "Starting the Avalonia previewer…" : "") : "";
             _placeholder.Visibility = showPlaceholder && !string.IsNullOrEmpty(_placeholder.Text) ? Visibility.Visible : Visibility.Collapsed;
             if (status == PreviewStatus.NeedsBuild || status == PreviewStatus.SetupError) _image.Visibility = Visibility.Collapsed;
             else _image.Visibility = Visibility.Visible;

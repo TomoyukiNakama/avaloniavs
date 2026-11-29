@@ -56,7 +56,7 @@ public class X86PreviewIntegrationTests
                     .Single(p => p.Contains(Path.Combine("12.2.0", "tools", "net8.0"))),
                 TargetDir = dir + Path.DirectorySeparatorChar, TargetName = "SampleApp", TargetPath = app, XamlAssemblyPath = app, WorkingDirectory = dir,
             };
-            Assert.Equal(x86Host, PreviewerProcess.GetCommandLine(parameters, 1).FileName, ignoreCase: true);
+            Assert.Equal(x86Host, PreviewerProcess.GetCommandLine(parameters, "p").FileName, ignoreCase: true);
 
             using var session = new PreviewerSession(parameters, l => _out.WriteLine("[host] " + l));
             var frame = new TaskCompletionSource<FrameMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -64,7 +64,6 @@ public class X86PreviewIntegrationTests
             session.SessionStarted += started => _ = session.UpdateXamlAsync(xaml, "/Views/MainWindow.axaml");
             session.FrameReceived += f =>
             {
-                _ = session.AcknowledgeFrameAsync(f);
                 if (f.Width > 0) frame.TrySetResult(f);
             };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));

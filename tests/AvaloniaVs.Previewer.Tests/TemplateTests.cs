@@ -145,7 +145,6 @@ public class TemplateTests
             session.XamlResultReceived += r => result.TrySetResult(r);
             session.FrameReceived += f =>
             {
-                _ = session.AcknowledgeFrameAsync(f);
                 if (f.Width > 0) frame.TrySetResult(f);
             };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));

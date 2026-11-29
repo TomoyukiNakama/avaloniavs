@@ -87,11 +87,6 @@ export class PreviewPanel {
             }),
             // For tests and key bindings: the same as using the toolbar.
             vscode.commands.registerCommand('avaloniavs.previewOptions', (options: object) => PreviewPanel.current?.panel.webview.postMessage({ type: 'set', ...options })),
-            vscode.workspace.onDidChangeConfiguration(e => {
-                if (e.affectsConfiguration('avaloniavs.preview.method')) {
-                    PreviewPanel.current?.restart();
-                }
-            }),
         );
     }
 
@@ -103,7 +98,6 @@ export class PreviewPanel {
     private theme: string;
     private size: Size | null = null;
     private host: string | undefined;
-    private browserOpened = false;
     private armed: string | undefined;
     private ownEdit = false;
     private frameWaiters: (() => void)[] = [];
@@ -143,17 +137,12 @@ export class PreviewPanel {
         return this.devicePixelRatio * this.zoom;
     }
 
-    private get method(): string {
-        return vscode.workspace.getConfiguration('avaloniavs').get<string>('preview.method') === 'html' ? 'html' : 'remote';
-    }
-
     /** Shows the panel, switching it to another document when needed. */
     show(document: vscode.TextDocument): void {
         if (document.uri.toString() !== this.uri) {
             void this.client.sendRequest('avalonia/preview/stop', { uri: this.uri });
             this.document = document;
             this.host = undefined;
-            this.browserOpened = false;
             this.panel.title = this.title();
             void this.panel.webview.postMessage({ type: 'clear' });
             void this.start();
@@ -196,7 +185,7 @@ export class PreviewPanel {
             return;
         }
         const uri = this.uri;
-        await this.client.sendRequest('avalonia/preview/start', { uri, scale: this.scale, theme: this.theme, size: this.size, method: this.method, host: this.host });
+        await this.client.sendRequest('avalonia/preview/start', { uri, scale: this.scale, theme: this.theme, size: this.size, host: this.host });
         // Which applications can host this document (more than one: the toolbar offers the choice).
         const hosts = await this.client.sendRequest<HostItem[]>('avalonia/hosts', { uri });
         if (uri === this.uri) {
@@ -215,15 +204,6 @@ export class PreviewPanel {
 
     private onStatus(p: StatusParams): void {
         if (p.uri !== this.uri) {
-            return;
-        }
-        if (p.status === 'html' && p.url) {
-            // The designer host serves the preview itself: show it in the browser (once per document).
-            void this.panel.webview.postMessage({ type: 'html', url: p.url });
-            if (!this.browserOpened) {
-                this.browserOpened = true;
-                void vscode.env.openExternal(vscode.Uri.parse(p.url));
-            }
             return;
         }
         void this.panel.webview.postMessage({ type: 'status', status: p.status, message: p.message, line: p.line, character: p.character });
@@ -266,9 +246,6 @@ export class PreviewPanel {
                 break;
             case 'log':
                 this.client.outputChannel.show();
-                break;
-            case 'open':
-                void vscode.env.openExternal(vscode.Uri.parse(String(m.url)));
                 break;
             case 'input':
                 void this.client.sendRequest('avalonia/preview/input', { uri: this.uri, ...(m.event as object) });
@@ -516,14 +493,6 @@ function html(webview: vscode.Webview, theme: string, defaultZoom: string): stri
         if (m.status === 'stopped') { error.textContent = m.message; error.style.display = 'block'; }
         else { placeholder.textContent = m.message; placeholder.hidden = false; stage.hidden = true; error.style.display = 'none'; }
       }
-    } else if (m.type === 'html') {
-      // HTML method: the designer host serves the preview; it is shown in the browser.
-      placeholder.textContent = 'The preview is served by the designer host (HTML method):\\n';
-      const link = document.createElement('a');
-      link.textContent = m.url;
-      link.onclick = () => vscode.postMessage({ type: 'open', url: m.url });
-      placeholder.appendChild(link);
-      placeholder.hidden = false; stage.hidden = true;
     } else if (m.type === 'hosts') {
       const select = $('host');
       select.textContent = '';

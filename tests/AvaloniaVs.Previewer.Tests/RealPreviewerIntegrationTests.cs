@@ -78,7 +78,6 @@ public class RealPreviewerIntegrationTests
         session.FrameReceived += f =>
         {
             frames.Add(f);
-            _ = session.AcknowledgeFrameAsync(f);
         };
         session.XamlResultReceived += r => results.Add(r);
 
@@ -130,6 +129,47 @@ public class RealPreviewerIntegrationTests
         var exit = await run;
         Assert.True(exit.Connected);
         Assert.True(exit.Cancelled);
+    }
+
+    /// <summary>
+    /// A click that arrives as press + release only, with the pointer last seen elsewhere (as from the VS selection
+    /// frame), still clicks.
+    /// </summary>
+    [Fact]
+    public async Task ClickWithoutMove_TogglesACheckBox()
+    {
+        var parameters = GetParameters();
+        if (!File.Exists(parameters.TargetPath)) { _out.WriteLine("SKIPPED: build the sample first."); return; }
+        const string xaml = """
+            <UserControl xmlns="https://github.com/avaloniaui" Width="200" Height="60">
+              <CheckBox Margin="10" Content="Check me" />
+            </UserControl>
+            """;
+        using var session = new PreviewerSession(parameters, line => _out.WriteLine("[host] " + line));
+        var frames = new System.Collections.Concurrent.BlockingCollection<FrameMessage>();
+        session.SessionStarted += started => { _ = session.SendDpiAsync(96); _ = session.UpdateXamlAsync(xaml, "/Click.axaml"); };
+        session.FrameReceived += f => frames.Add(f);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var run = session.RunAsync(cts.Token);
+
+        var before = TakeNonEmptyFrame(frames, run);
+        // The pointer was last seen elsewhere (in VS: before the selection frame covered the element).
+        await session.SendAsync(new PointerMovedEventMessage { X = 190, Y = 55 });
+        await Task.Delay(500);
+        while (frames.TryTake(out var f)) before = f;
+        await session.SendAsync(new PointerPressedEventMessage { X = 20, Y = 30, Button = MouseButton.Left });
+        await session.SendAsync(new PointerReleasedEventMessage { X = 20, Y = 30, Button = MouseButton.Left });
+        await session.SendAsync(new PointerMovedEventMessage { X = 190, Y = 55 }); // away, so that only "checked" differs
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        var changed = false;
+        while (!changed && DateTime.UtcNow < deadline)
+        {
+            if (frames.TryTake(out var f, TimeSpan.FromSeconds(1))) changed = !f.Data.AsSpan().SequenceEqual(before.Data);
+        }
+        Assert.True(changed, "the click did not change the preview");
+        cts.Cancel();
+        await run;
     }
 
     private static FrameMessage TakeNonEmptyFrame(System.Collections.Concurrent.BlockingCollection<FrameMessage> frames, Task<PreviewerExitInfo> run)

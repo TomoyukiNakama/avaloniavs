@@ -129,17 +129,10 @@ namespace AvaloniaVs
 
         [Category("General")]
         [DisplayName("Minimum log verbosity")]
-        [Description("What is written to the \"Avalonia Previewer\" output pane. Debug includes the designer host's own output. " +
+        [Description("What is written to the \"Avalonia Previewer\" output pane. Debug includes the preview host's own output. " +
                      "The log file in %TEMP%\\avaloniavs always gets everything.")]
         [DefaultValue(LogVerbosity.Information)]
         public LogVerbosity LogVerbosity { get; set; } = LogVerbosity.Information;
-
-        [Category("Process")]
-        [DisplayName("Previewer method")]
-        [Description("AvaloniaRemote: the preview is drawn next to the editor. Html: the previewer serves the preview as a " +
-                     "web page, opened in your browser. Takes effect when the previewer restarts.")]
-        [DefaultValue(PreviewerMethod.AvaloniaRemote)]
-        public PreviewerMethod Method { get; set; } = PreviewerMethod.AvaloniaRemote;
 
         [Category("Process")]
         [DisplayName("Developer mode")]
@@ -168,14 +161,6 @@ namespace AvaloniaVs
                      "Empty: %TEMP%\avaloniavs-previewer-shadow. Change it when a security policy forbids running code from %TEMP%.")]
         [DefaultValue("")]
         public string ShadowCopyFolder { get; set; } = "";
-
-        [Category("Process")]
-        [DisplayName("Ctrl+Click helper (startup hook)")]
-        [Description("Load AvaloniaVs.DesignerHook.dll into the previewer through DOTNET_STARTUP_HOOKS so that Ctrl+Click in the " +
-                     "preview moves the caret to the element. Turn it off if a security policy blocks the dll or flags startup hooks; " +
-                     "the preview keeps working without Ctrl+Click. The Debug button still uses it for that one session.")]
-        [DefaultValue(true)]
-        public bool EnableDesignerHook { get; set; } = true;
 
         [Category("Process")]
         [DisplayName("Working directory")]

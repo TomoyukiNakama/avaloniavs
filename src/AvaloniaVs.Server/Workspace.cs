@@ -261,7 +261,6 @@ internal sealed class Workspace
             if (own.TryGetValue("TargetPath", out var path) && !string.IsNullOrEmpty(path)) xamlAssembly = path;
         }
 
-        var hook = Path.Combine(AppContext.BaseDirectory, ElementInspector.HookFileName);
         return new PreviewerParameters
         {
             Runtime = runtime,
@@ -271,7 +270,6 @@ internal sealed class Workspace
             TargetPath = Get("TargetPath"),
             XamlAssemblyPath = xamlAssembly,
             WorkingDirectory = Get("TargetDir"),
-            DesignerHookPath = Settings.DesignerHook && File.Exists(hook) ? hook : null,
             ShadowCopyRoot = Settings.ShadowCopyFolder,
         };
     }
@@ -321,7 +319,7 @@ internal sealed class ServerSettings
     /// <summary>Frames per second forwarded to the client; 0 = no limit.</summary>
     public int FpsLimit;
 
-    /// <summary>Run the designer host from a copy of the output directory, so that the preview never locks a build.</summary>
+    /// <summary>Run the preview host from a copy of the output directory, so that the preview never locks a build.</summary>
     public bool ShadowCopy = true;
 
     /// <summary>Build the host application when the preview needs it and it was not built yet.</summary>
@@ -339,8 +337,6 @@ internal sealed class ServerSettings
     /// <summary>Parent folder of the shadow copies (environment variables expanded); null = %TEMP%.</summary>
     public string? ShadowCopyFolder;
 
-    /// <summary>Load AvaloniaVs.DesignerHook.dll (Ctrl+Click) into the designer host through DOTNET_STARTUP_HOOKS.</summary>
-    public bool DesignerHook = true;
 
     public string[] ThemeTags = { "Window", "UserControl" };
     public string? LightThemeStyle;
@@ -357,7 +353,6 @@ internal sealed class ServerSettings
         AutoBuild = Bool("autoBuild") ?? AutoBuild;
         OwnTokenTypes = Bool("xamlTokenTypes") ?? OwnTokenTypes;
         if (o.ContainsKey("revealCommand")) RevealCommand = string.IsNullOrWhiteSpace(Text("revealCommand")) ? null : Text("revealCommand");
-        DesignerHook = Bool("designerHook") ?? DesignerHook;
         if (o.ContainsKey("shadowCopyFolder")) ShadowCopyFolder = string.IsNullOrWhiteSpace(Text("shadowCopyFolder")) ? null : Text("shadowCopyFolder");
         if (o["fpsLimit"] is System.Text.Json.Nodes.JsonValue fps && fps.TryGetValue<double>(out var limit)) FpsLimit = Math.Max(0, (int)limit);
         if (Text("themeTags") is string tags)

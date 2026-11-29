@@ -8,8 +8,7 @@ namespace AvaloniaVs.Server;
 
 /// <summary>
 /// Live previews for the client, one per document. Requests (client → server):
-/// <c>avalonia/preview/start {uri, scale?, theme?, size?: {width, height} | null, method?: "remote" | "html",
-/// host?: project path}</c>, <c>stop {uri}</c>, <c>options {uri, scale?, theme?, size?}</c>,
+/// <c>avalonia/preview/start {uri, scale?, theme?, size?: {width, height} | null, host?: project path}</c>, <c>stop {uri}</c>, <c>options {uri, scale?, theme?, size?}</c>,
 /// <c>input {uri, kind: move|down|up|wheel, x, y, button?, deltaX?, deltaY?, modifiers?}</c> and
 /// <c>place {uri, x, y, type}</c> → <c>{edit, message, line, character}</c> or <c>{error}</c> (a control dropped onto
 /// the preview: the edit that adds it to the panel under that point),
@@ -18,8 +17,7 @@ namespace AvaloniaVs.Server;
 /// "pick" returned it, dragged in the preview: see XamlLanguageService.CreateMove / CreateResize),
 /// <c>build {uri}</c> (builds the host application; the preview restarts when its output changes) and
 /// <c>pick {uri, x, y}</c> → <c>{line, character, type, x, y, width, height}</c>.
-/// Notifications (server → client): <c>avalonia/preview/status {uri, status, host?, message?, line?, character?,
-/// url?}</c> (status "html": the designer serves the preview at url) and
+/// Notifications (server → client): <c>avalonia/preview/status {uri, status, host?, message?, line?, character?}</c> and
 /// <c>avalonia/preview/frame {uri, width, height, scale, data}</c> (data: base64 RGBA, top-down).
 /// </summary>
 internal sealed class PreviewManager : IDisposable
@@ -109,14 +107,13 @@ internal sealed class PreviewManager : IDisposable
         private double _scale = 1;
         private PreviewerTheme _theme = PreviewerTheme.None;
         private DesignSize? _size;
-        private bool _html;
         private string? _host;
         private string? _hostName;
         private readonly FrameRateLimiter _limiter = new();
         private readonly SemaphoreSlim _frameGate = new(1, 1);
         private static readonly bool TraceEnabled = Environment.GetEnvironmentVariable("AVALONIAVS_TRACE") == "1";
 
-        /// <summary>Protocol trace (AVALONIAVS_TRACE=1): what is sent to and received from the designer host.</summary>
+        /// <summary>Protocol trace (AVALONIAVS_TRACE=1): what is sent to and received from the preview host.</summary>
         private void Trace(string message)
         {
             if (TraceEnabled) _owner._log($"[trace {DateTime.UtcNow:HH:mm:ss.fff}] {message}");
@@ -140,7 +137,6 @@ internal sealed class PreviewManager : IDisposable
                 var height = (int)(p["size"]?["height"]?.GetValue<double>() ?? 0);
                 _size = width > 0 && height > 0 ? new DesignSize(width, height) : null;
             }
-            if (p["method"]?.GetValue<string>() is string method) _html = string.Equals(method, "html", StringComparison.OrdinalIgnoreCase);
             if (p["host"]?.GetValue<string>() is string host && host.Length > 0) _host = host;
         }
 
@@ -157,7 +153,7 @@ internal sealed class PreviewManager : IDisposable
             return _owner._rpc.NotifyAsync("avalonia/preview/status", payload);
         }
 
-        /// <summary>Runs designer hosts for this document until stopped: restarts when the application is rebuilt.</summary>
+        /// <summary>Runs preview hosts for this document until stopped: restarts when the application is rebuilt.</summary>
         public async Task RunAsync()
         {
             var name = Path.GetFileName(Uris.ToPath(_uri) ?? _uri);
@@ -182,7 +178,6 @@ internal sealed class PreviewManager : IDisposable
                     }
 
                     var parameters = context.Parameters.Clone();
-                    if (_html) parameters.Method = PreviewerMethod.Html;
                     var problems = parameters.Validate();
                     if (problems.Count > 0)
                     {
@@ -216,13 +211,7 @@ internal sealed class PreviewManager : IDisposable
                         _ = SendDpiAsync();
                         _ = SendXamlAsync();
                     };
-                    session.InspectorReady += () => _ = SendXamlAsync(); // documents loaded before the hook carry no source positions
                     session.FrameReceived += frame => _ = OnFrameAsync(session, frame);
-                    session.HtmlTransportStarted += html =>
-                    {
-                        _owner._log($"{name}: HTML preview at {html.Uri}");
-                        _ = _owner._rpc.NotifyAsync("avalonia/preview/status", new JsonObject { ["uri"] = _uri, ["status"] = "html", ["host"] = _hostName, ["url"] = html.Uri });
-                    };
                     session.XamlResultReceived += result => _ = OnXamlResultAsync(result);
 
                     using var run = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
@@ -493,15 +482,14 @@ internal sealed class PreviewManager : IDisposable
         private async Task OnFrameAsync(PreviewerSession session, FrameMessage frame)
         {
             // One frame at a time, in the order they arrived (this is called from the session's read loop, and
-            // waiters are served first come first served): the host compares the acknowledged sequence number
-            // with the last one it sent, so acknowledging an older frame after a newer one stops it rendering.
+            // waiters are served first come first served).
             Trace($"frame {frame.SequenceId} {frame.Width}x{frame.Height} received");
             await _frameGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                // The host waits for the acknowledgement before it renders the next frame, so frames can't pile up;
-                // holding a frame back (FPS limit) therefore throttles the host too. Every frame is forwarded: the
-                // last one is what the user keeps looking at.
+                // The FPS limit is applied by the host (it doesn't render frames over the limit); the limiter here only
+                // smooths what is left. Every frame is forwarded: the last one is what the user keeps looking at.
+                session.FrameRateLimit = _owner._workspace.Settings.FpsLimit;
                 _limiter.FramesPerSecond = _owner._workspace.Settings.FpsLimit;
                 var delay = _limiter.GetDelay(DateTime.UtcNow);
                 if (delay > TimeSpan.Zero) await Task.Delay(delay, _cts.Token).ConfigureAwait(false);
@@ -528,16 +516,7 @@ internal sealed class PreviewManager : IDisposable
             }
             finally
             {
-                try
-                {
-                    // (Held back by the session while an XAML update is under way.)
-                    var sent = await session.AcknowledgeFrameAsync(frame).ConfigureAwait(false);
-                    Trace($"frame {frame.SequenceId} {(sent ? "acknowledged" : "acknowledgement held (update under way)")}");
-                }
-                finally
-                {
-                    _frameGate.Release();
-                }
+                _frameGate.Release();
             }
         }
 

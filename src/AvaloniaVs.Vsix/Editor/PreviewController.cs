@@ -17,7 +17,7 @@ using Task = System.Threading.Tasks.Task;
 namespace AvaloniaVs.Editor
 {
     /// <summary>
-    /// Drives one preview: finds the projects, (re)starts the designer host, streams XAML edits to it and renders the
+    /// Drives one preview: finds the projects, (re)starts the preview host, streams XAML edits to it and renders the
     /// frames it sends back. Port of AvaloniaRider's AvaloniaPreviewerSessionController.
     /// All members are used on the UI thread; session callbacks are marshalled onto it.
     /// </summary>
@@ -139,7 +139,7 @@ namespace AvaloniaVs.Editor
 
         private static PreviewerOptions Options => AvaloniaVsPackage.Options;
 
-        /// <summary>(Re)starts the designer host for this document.</summary>
+        /// <summary>(Re)starts the preview host for this document.</summary>
         public void Start()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
@@ -223,22 +223,11 @@ namespace AvaloniaVs.Editor
                 return;
             }
 
-            // Ctrl+Click support: a startup hook shipped next to this assembly.
             // "Debug": hold the host before the app's code runs, then attach the VS debugger to it.
             var debugThisSession = _debugNextSession;
             _debugNextSession = false;
             if (debugThisSession) parameters.WaitForDebuggerSeconds = 60;
             _lastRuntime = parameters.Runtime;
-            parameters.Method = Options.Method;
-            _pane.ShowHtmlPreview(null);
-
-            // The hook is optional (locked-down machines may block it); "Debug" needs it to hold the host, so it is
-            // used for that one session regardless.
-            if (Options.EnableDesignerHook || debugThisSession)
-                parameters.DesignerHookPath = Path.Combine(
-                    Path.GetDirectoryName(typeof(PreviewController).Assembly.Location) ?? "", ElementInspector.HookFileName);
-            else
-                OutputLog.Write(LogVerbosity.Debug, $"{name}: Ctrl+Click helper (startup hook) is turned off in the options.");
             parameters.ShadowCopyRoot = Options.ShadowCopyFolder;
 
             // The dotnet.exe matching the app's architecture (x86-only apps need the x86 host).
@@ -281,15 +270,15 @@ namespace AvaloniaVs.Editor
                 }
             }
 
-            var session = new PreviewerSession(parameters, line => OutputLog.Write(LogVerbosity.Debug, $"{name}: {line}"));
+            var session = new PreviewerSession(parameters, line => OutputLog.Write(LogVerbosity.Debug, $"{name}: {line}"))
+            {
+                FrameRateLimit = Options.FpsLimit,
+            };
             session.SessionStarted += _ => OnUi(generation, OnSessionStarted);
-            session.HtmlTransportStarted += html => OnUi(generation, () => OnHtmlPreviewStarted(html.Uri));
             if (parameters.WaitForDebuggerSeconds > 0 || debugThisSession)
                 session.ProcessStarted += pid => OnUi(generation, () => AttachDebugger(pid));
             session.XamlResultReceived += result => OnUi(generation, () => OnXamlResult(result));
             session.FrameReceived += frame => OnUi(generation, () => OnFrame(session, frame));
-            // Documents loaded before the hook was installed carry no source positions: load it again.
-            session.InspectorReady += () => OnUi(generation, SendXaml);
             _session = session;
 
             PreviewerExitInfo exit;
@@ -331,18 +320,6 @@ namespace AvaloniaVs.Editor
                 return;
             }
             _pane.ShowError($"The previewer process exited with code {exit.ExitCode?.ToString() ?? "?"}.\n{Tail(output, 4000)}", null);
-        }
-
-        private bool _browserOpened;
-
-        private void OnHtmlPreviewStarted(string uri)
-        {
-            OutputLog.Write($"{Path.GetFileName(_filePath)}: HTML preview at {uri}");
-            _pane.ShowHtmlPreview(uri);
-            // Open the browser once per document; later restarts (new port) only update the link.
-            if (_browserOpened) return;
-            _browserOpened = true;
-            PreviewPane.OpenInBrowser(uri);
         }
 
         private void AttachDebugger(int processId)
@@ -402,7 +379,9 @@ namespace AvaloniaVs.Editor
 
         private void OnFrame(PreviewerSession session, FrameMessage frame)
         {
-            // FPS limit: hold the frame (and its acknowledgement, which throttles the host) until it is due.
+            // FPS limit: the host renders no more than that (an option change applies to the next frame); the
+            // limiter here only spaces out what still arrives early.
+            session.FrameRateLimit = Options.FpsLimit;
             _frameLimiter.FramesPerSecond = Options.FpsLimit;
             var delay = _frameLimiter.GetDelay(DateTime.UtcNow);
             if (delay <= TimeSpan.Zero)
@@ -427,7 +406,6 @@ namespace AvaloniaVs.Editor
         {
             _frameLimiter.MarkPresented(DateTime.UtcNow);
             _pane.RenderFrame(frame);
-            _ = session.AcknowledgeFrameAsync(frame);
         }
 
         private void SendXaml()

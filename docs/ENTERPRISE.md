@@ -8,20 +8,19 @@ avaloniavs (Visual Studio 拡張機能と VS Code 拡張機能) を使うとき�
 | プロセス | 内容 |
 |---|---|
 | `devenv.exe` (VS) | 拡張機能本体は VS のプロセス内で動きます。 |
-| `dotnet.exe exec … Avalonia.Designer.HostApp.dll …` | プレビューを描画するプロセス。`Avalonia.Designer.HostApp.dll` は Avalonia の NuGet パッケージに含まれるもの (`%USERPROFILE%\.nuget\packages\avalonia\<版>\tools\<tfm>\designer\`)。プレビュー対象のアプリ (利用者がビルドした dll) をこのプロセスが読み込み、`App` やコントロール、デザイン時データなどの利用者コードを実行します。x86 専用アプリでは x86 版の `dotnet.exe` を使います。 |
-| `Avalonia.Designer.HostApp.exe` | .NET Framework 向けアプリの場合は `dotnet.exe` の代わりにこれが起動します。 |
+| `dotnet.exe exec … <拡張機能のフォルダー>\PreviewHost\AvaloniaVs.PreviewHost.dll …` | プレビューを描画するプロセス (avaloniavs 独自のプレビューホスト)。プレビュー対象のアプリ (利用者がビルドした dll) とその Avalonia をこのプロセスが読み込み、`App` やコントロール、デザイン時データなどの利用者コードを実行します。画面には何も表示しません (Avalonia.Headless で描画)。XAML のコンパイルには Avalonia の NuGet パッケージに含まれる `Avalonia.Designer.HostApp.dll` (`%USERPROFILE%\.nuget\packages\avalonia\<版>\tools\<tfm>\designer\`) をライブラリとして読み込みます。x86 専用アプリでは x86 版の `dotnet.exe` を使います。 |
+| `<拡張機能のフォルダー>\PreviewHost\a11-netfx\AvaloniaVs.PreviewHost.Avalonia11.exe` (x86 専用アプリは `a11-netfx-x86`) | .NET Framework 向けの Avalonia 11 アプリのときの描画プロセス。アプリの出力フォルダを基準にした AppDomain でアプリを読み込みます。Avalonia 11 の .NET アプリでは `PreviewHost\a11-netcore\AvaloniaVs.PreviewHost.Avalonia11.dll` を `dotnet.exe exec` で起動します。 |
+| `dotnet.exe restore` | アプリと同じ版の `Avalonia.Headless` が NuGet キャッシュに無いときだけ、最初の 1 回、`%TEMP%\avaloniavs-headless-restore\<版>\` で実行します (利用者のビルドと同じ NuGet フィード・設定を使います)。 |
 | `dotnet.exe AvaloniaVs.Server.dll` | VS Code 拡張機能のみ。言語サーバー兼プレビュー管理。 |
 
 ## 通信
 
 | 誰が | 何を | 相手 |
 |---|---|---|
-| VS (または VS Code の言語サーバー) | TCP 待ち受け、`127.0.0.1` の空きポート (毎回変わる) | 描画プロセスだけが接続します (Avalonia 標準のプレビュー通信方式 `tcp-bson`)。 |
-| 描画プロセス | 上記ポートへ接続 | `127.0.0.1` のみ |
-| 描画プロセス (HTML 方式を選んだときだけ) | HTTP 待ち受け、`127.0.0.1` の空きポート | 利用者のブラウザ |
-| VS ⇔ 描画プロセス (Ctrl+Click 補助を有効にしているとき) | 名前付きパイプ `avaloniavs-<GUID>` | 同じ PC 内のみ |
+| VS (または VS Code の言語サーバー) ⇔ 描画プロセス | 名前付きパイプ `avaloniavs-preview-<GUID>` (VS 側が作成し、描画プロセスが接続) | 同じ PC 内のみ |
+| `dotnet restore` (上記の場合だけ) | NuGet フィード | 利用者の NuGet 設定どおり |
 
-- `0.0.0.0` など外部から届くアドレスでは待ち受けません。Windows Defender ファイアウォールは `127.0.0.1` だけの待ち受けでは警告を出しません (VS 2026 で確認済み)。
+- TCP/UDP のポートは一切開きません (以前の版は Avalonia 標準の `tcp-bson` 方式で `127.0.0.1` の TCP ポートを開いていました)。ファイアウォールの設定は不要です。
 - 拡張機能が自分から外部のサーバーへ通信することはありません (テレメトリ、ライセンス確認、サインインはありません)。ただし拡張機能内部の例外は VS 標準の障害報告の仕組みに渡しているため、VS 自体のテレメトリ設定に従って Microsoft に送られることがあります。
 
 ## 書き込むファイル
@@ -33,8 +32,8 @@ avaloniavs (Visual Studio 拡張機能と VS Code 拡張機能) を使うとき�
 
 ## 環境変数 / デバッガー
 
-- Ctrl+Click 補助が有効なとき、描画プロセスに `DOTNET_STARTUP_HOOKS=<拡張機能のフォルダー>\AvaloniaVs.DesignerHook.dll` と `AVALONIAVS_INSPECTOR_PIPE` を設定して起動します (.NET の公式機能である「スタートアップフック」)。EDR 製品によってはこれを「別プロセスへの dll 読み込み」として記録することがあります。
-- 開発者モードの「Debug」ボタンを押したときだけ、`AVALONIAVS_WAIT_FOR_DEBUGGER` などを設定し、VS のデバッガーを描画プロセスに接続します。
+- 環境変数による dll の注入 (スタートアップフック) は使いません。Ctrl+Click などの要素の判定は描画プロセス自身が行います。
+- 開発者モードの「Debug」ボタンを押したときだけ、描画プロセスを `--wait-for-debugger` 付きで起動し、VS のデバッガーを接続します。
 
 ## 制限のある環境向けの設定
 
@@ -42,7 +41,6 @@ avaloniavs (Visual Studio 拡張機能と VS Code 拡張機能) を使うとき�
 |---|---|---|
 | `%TEMP%` からの実行が禁止されている | **Shadow copy folder** に実行が許可されたフォルダーを指定 (`%LOCALAPPDATA%` などの環境変数可) | `avaloniavs.preview.shadowCopyFolder` |
 | コピーそのものをやめる (ビルド出力フォルダーから直接実行) | **Use shadow copy** をオフ (ビルド中はプレビューが止まります) | `avaloniavs.preview.shadowCopy` |
-| 補助 dll / スタートアップフックが禁止・検知される | **Ctrl+Click helper (startup hook)** をオフ (Ctrl+Click での要素ジャンプだけが使えなくなります) | `avaloniavs.preview.designerHook` |
 
 描画プロセスがポリシーやウイルス対策でブロックされたと判断できた場合 (エラーコード `0x800704EC`, `0x800711C7`, `0x800700E1` など)、
 プレビュー画面にその旨と上記の設定の案内を表示します。
@@ -50,9 +48,9 @@ avaloniavs (Visual Studio 拡張機能と VS Code 拡張機能) を使うとき�
 ## 許可リストに入れるもの (AppLocker / WDAC の例)
 
 - `dotnet.exe` (Microsoft 署名)
-- `%USERPROFILE%\.nuget\packages\avalonia\*\tools\**\Avalonia.Designer.HostApp.dll` (または `.exe`)
+- `%USERPROFILE%\.nuget\packages\avalonia\*\tools\**\Avalonia.Designer.HostApp.dll` と `%USERPROFILE%\.nuget\packages\avalonia.headless\**\Avalonia.Headless.dll` (描画プロセスが読み込む dll)
 - 開発者がビルドしたアプリの出力フォルダー (例: `<ソース>\**\bin\`) と、シャドウコピー先フォルダー
-- 拡張機能のフォルダー (`AvaloniaVs.*.dll`)。署名付きでビルドしていれば発行元ルールにできます (下記)。
+- 拡張機能のフォルダー (`AvaloniaVs.*.dll`、`PreviewHost\` 以下の `AvaloniaVs.PreviewHost*.dll` / `.exe`)。署名付きでビルドしていれば発行元ルールにできます (下記)。
 
 ## ブロックされたときの調べ方
 
@@ -82,7 +80,7 @@ $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
   /p:AvaloniaVsSignThumbprint=<SHA-1 拇印>
 ```
 
-- 署名の対象は `src\` 以下のプロジェクトがビルドする自前の dll (`AvaloniaVs.Vsix`, `AvaloniaVs.Previewer`, `AvaloniaVs.LanguageService`, `AvaloniaVs.DesignerHook`, `AvaloniaVs.Server`) です。
+- 署名の対象は `src\` 以下のプロジェクトがビルドする自前の dll (`AvaloniaVs.Vsix`, `AvaloniaVs.Previewer`, `AvaloniaVs.LanguageService`, `AvaloniaVs.PreviewHost`, `AvaloniaVs.PreviewHost.Avalonia11` (.exe を含む), `AvaloniaVs.Server`) です。
 - 署名ありと署名なしのビルドを切り替えるときは `/t:Rebuild` を使ってください (署名済みの中間ファイルがそのまま使われることがあるため)。
 - `signtool.exe` が見つからない場合は `/p:AvaloniaVsSignToolPath=...\signtool.exe` で指定します。
 - パスワードはビルドログに出さないようにしていますが、コマンド履歴には残るので扱いに注意してください。

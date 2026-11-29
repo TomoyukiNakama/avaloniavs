@@ -87,23 +87,23 @@ public class LockedDownMachineTests
     }
 
     [Fact]
-    public void Explain_PointsAtTheHook_WhenTheHookWasBlocked()
+    public void Explain_PointsAtThePreviewHost_WhenItWasBlocked()
     {
         if (!OperatingSystem.IsWindows()) return; // Windows policies (AppLocker, WDAC) and a Windows path
-        var p = new PreviewerParameters { DesignerHookPath = @"C:\ext\AvaloniaVs.DesignerHook.dll" };
+        var p = new PreviewerParameters { PreviewHostPath = @"C:\ext\PreviewHost\AvaloniaVs.PreviewHost.dll" };
         const string output = "Unhandled exception. System.IO.FileLoadException: Could not load file or assembly " +
-                              "'AvaloniaVs.DesignerHook'. An Application Control policy has blocked this file. (0x800711C7)";
+                              "'AvaloniaVs.PreviewHost'. An Application Control policy has blocked this file. (0x800711C7)";
         Assert.True(PolicyBlockDiagnostics.IsPolicyBlock(output));
         var advice = PolicyBlockDiagnostics.Explain(p, output);
-        Assert.Contains("Ctrl+Click helper", advice);
+        Assert.Contains("preview host", advice);
         Assert.Contains("Shadow copy folder", advice);
 
         var other = PolicyBlockDiagnostics.Explain(p, "This program is blocked by group policy. (0x800704EC)");
-        Assert.DoesNotContain("Ctrl+Click helper", other);
+        Assert.DoesNotContain("preview host", other);
     }
 
     /// <summary>
-    /// A host that prints what .NET prints when WDAC refuses the startup hook: the session must flag the exit and put
+    /// A host that prints what .NET prints when WDAC refuses the preview host: the session must flag the exit and put
     /// the advice in front of the output. (A real policy can't be set up without admin rights; a stand-in .cmd host
     /// exercises the same code path.)
     /// </summary>
@@ -116,9 +116,9 @@ public class LockedDownMachineTests
         {
             var fakeHost = Path.Combine(dir, "fake-dotnet.cmd");
             File.WriteAllText(fakeHost,
-                "@echo Unhandled exception. System.IO.FileLoadException: Could not load file or assembly 'AvaloniaVs.DesignerHook'. An Application Control policy has blocked this file. (0x800711C7)\r\n@exit /b 1\r\n");
-            var hook = Path.Combine(dir, ElementInspector.HookFileName);
-            File.WriteAllText(hook, "");
+                "@echo Unhandled exception. System.IO.FileLoadException: Could not load file or assembly 'AvaloniaVs.PreviewHost'. An Application Control policy has blocked this file. (0x800711C7)\r\n@exit /b 1\r\n");
+            var host = Path.Combine(dir, "AvaloniaVs.PreviewHost.dll");
+            File.WriteAllText(host, "");
             var p = new PreviewerParameters
             {
                 Runtime = PreviewerRuntime.NetCore,
@@ -129,7 +129,7 @@ public class LockedDownMachineTests
                 TargetPath = Path.Combine(dir, "App.dll"),
                 XamlAssemblyPath = Path.Combine(dir, "App.dll"),
                 WorkingDirectory = dir,
-                DesignerHookPath = hook,
+                PreviewHostPath = host,
             };
             using var session = new PreviewerSession(p, line => _out.WriteLine("[host] " + line));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -138,7 +138,7 @@ public class LockedDownMachineTests
             Assert.False(exit.Connected);
             Assert.True(exit.BlockedByPolicy);
             Assert.StartsWith(exit.PolicyAdvice!, exit.Output);
-            Assert.Contains("Ctrl+Click helper", exit.PolicyAdvice);
+            Assert.Contains("preview host", exit.PolicyAdvice);
             Assert.Contains("0x800711C7", exit.Output);
         }
         finally
@@ -147,10 +147,9 @@ public class LockedDownMachineTests
         }
     }
 
-    /// <summary>The real host, run from a shadow copy in a custom folder, with the startup hook turned off.</summary>
+    /// <summary>The real host, run from a shadow copy in a custom folder.</summary>
     [Fact]
-
-    public async Task RealHost_RendersFromCustomShadowFolder_WithoutHook()
+    public async Task RealHost_RendersFromCustomShadowFolder()
     {
         var sampleDir = Path.Combine(RepoRoot, "samples", "SampleApp", "bin", "Debug", "net8.0");
         var app = Path.Combine(sampleDir, "SampleApp.dll");
@@ -174,7 +173,6 @@ public class LockedDownMachineTests
                 TargetPath = app,
                 XamlAssemblyPath = app,
                 WorkingDirectory = sampleDir,
-                DesignerHookPath = null, // "Ctrl+Click helper" off
                 ShadowCopyRoot = root,
             };
             var copy = ShadowCopy.Create(p, out var shadowDir);
@@ -183,8 +181,6 @@ public class LockedDownMachineTests
             var xaml = File.ReadAllText(Path.Combine(RepoRoot, "samples", "SampleApp", "Views", "MainWindow.axaml"));
             using var session = new PreviewerSession(copy, line => _out.WriteLine("[host] " + line));
             var frame = new TaskCompletionSource<FrameMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var inspector = false;
-            session.InspectorReady += () => inspector = true;
             session.SessionStarted += started =>
             {
                 _ = session.SendDpiAsync(96);
@@ -193,14 +189,12 @@ public class LockedDownMachineTests
             session.FrameReceived += f =>
             {
                 if (f.Width > 0) frame.TrySetResult(f);
-                _ = session.AcknowledgeFrameAsync(f);
             };
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(90));
             var run = session.RunAsync(cts.Token);
             var first = await Task.WhenAny(frame.Task, run);
             Assert.Same(frame.Task, first);
             Assert.True((await frame.Task).Width > 0);
-            Assert.False(inspector);
             cts.Cancel();
             await run;
             ShadowCopy.TryDelete(shadowDir);
