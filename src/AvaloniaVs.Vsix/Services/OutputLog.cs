@@ -20,7 +20,7 @@ namespace AvaloniaVs.Services
         /// <summary>The file always gets the line; the Output pane only from the configured minimum verbosity up.</summary>
         public static void Write(LogVerbosity level, string message)
         {
-            var line = $"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}";
+            var line = $"[{DateTime.Now:HH:mm:ss.fff}] {message}{Environment.NewLine}";
             AppendToFile(line);
             if (level < AvaloniaVsPackage.Options.LogVerbosity) return;
             var pane = _pane;

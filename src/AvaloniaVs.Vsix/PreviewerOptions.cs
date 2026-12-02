@@ -104,8 +104,8 @@ namespace AvaloniaVs
 
         [Category("Editor")]
         [DisplayName("XAML colour scheme")]
-        [Description("Colours of XAML documents. Editor: Visual Studio's XML colours. Avalonia: elements, properties, attached properties, " +
-                     "events and directives each in their own colour. Classic: the colours of Visual Studio's XAML editor.")]
+        [Description("Colours of XAML documents. Editor: the colours of Visual Studio's WPF XAML editor as set in Fonts and Colors (\"XAML Name\", \"XAML Attribute\"...). Avalonia: elements, properties, attached properties, " +
+                     "events and directives each in their own colour. Classic: fixed colours like Visual Studio's XAML editor defaults.")]
         [DefaultValue(AvaloniaVs.LanguageService.XamlColorScheme.Editor)]
         public AvaloniaVs.LanguageService.XamlColorScheme ColorScheme
         {

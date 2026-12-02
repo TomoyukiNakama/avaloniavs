@@ -252,7 +252,7 @@ internal sealed class PreviewManager : IDisposable
                         _ = Task.Run(async () =>
                         {
                             await Task.Delay(500).ConfigureAwait(false);
-                            ShadowCopy.TryDelete(dir);
+                            ShadowCopy.Release(dir);
                         });
                     }
                 }

@@ -48,8 +48,9 @@ namespace AvaloniaVs.LanguageService
         private static readonly Dictionary<XamlTokenKind, string> AvaloniaLight = Make(
             "#7A7F8F", "#6A3FD0", "#7A6FA8", "#0B6FB8", "#0A7F78", "#A65E00", "#B5441D", "#2E7D32", "#7A8794", "#B0245C", "#2B5FB8", "#333340");
 
+        // As Visual Studio's WPF XAML editor shows them (measured in VS 2026 dark and VS 2022 light).
         private static readonly Dictionary<XamlTokenKind, string> ClassicDark = Make(
-            "#808080", "#569CD6", "#569CD6", "#92CAF4", "#92CAF4", "#92CAF4", "#92CAF4", "#C8C8C8", "#57A64A", "#BD63C5", "#92CAF4", "#D69D85");
+            "#808080", "#E6E6E6", "#E6E6E6", "#92CAF4", "#92CAF4", "#92CAF4", "#92CAF4", "#569CD6", "#57A64A", "#BBA08C", "#D7BA7D", "#B1B1B1");
 
         private static readonly Dictionary<XamlTokenKind, string> ClassicLight = Make(
             "#0000FF", "#A31515", "#A31515", "#FF0000", "#FF0000", "#FF0000", "#FF0000", "#0000FF", "#008000", "#A31515", "#FF0000", "#0000FF");

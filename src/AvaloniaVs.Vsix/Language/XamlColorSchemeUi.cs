@@ -93,6 +93,13 @@ namespace AvaloniaVs.Language
 
         public static XamlColorScheme Scheme => AvaloniaVsPackage.Options.ColorScheme;
 
+        /// <summary>
+        /// The colours given to the scheme's classification types. "Editor" uses Visual Studio's own XAML types, but
+        /// those exist only once the WPF XAML tooling has loaded (opening a .xaml file); until then a document is
+        /// coloured with the scheme's types in the "Classic" colours, which are the same as that editor's defaults.
+        /// </summary>
+        private static XamlColorScheme ColoursOf(XamlColorScheme scheme) => scheme == XamlColorScheme.Editor ? XamlColorScheme.Classic : scheme;
+
         /// <summary><paramref name="listener"/> is called (on the UI thread) when the scheme changes; held weakly.</summary>
         public static void Subscribe(Action listener)
         {
@@ -162,13 +169,12 @@ namespace AvaloniaVs.Language
             if (map == null || registry == null) return;
             var state = Maps.GetOrCreateValue(map);
             if (state.Applying) return; // our own changes raise ClassificationFormatMappingChanged
-            var scheme = Scheme;
+            var scheme = ColoursOf(Scheme);
             var dark = IsDark(map);
             if (state.Dark == dark && state.Scheme == scheme) return;
             state.Dark = dark;
             state.Scheme = scheme;
             var colors = XamlColorSchemes.Get(scheme, dark);
-            if (colors.Count == 0) return; // "Editor": the classifier does not use the scheme's types at all
 
             state.Applying = true;
             try

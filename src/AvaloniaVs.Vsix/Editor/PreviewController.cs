@@ -23,7 +23,7 @@ namespace AvaloniaVs.Editor
     /// </summary>
     internal sealed class PreviewController : IDisposable
     {
-        private static readonly TimeSpan XamlEditThrottling = TimeSpan.FromMilliseconds(300);
+        private static readonly TimeSpan XamlEditThrottling = TimeSpan.FromMilliseconds(200);
         private static readonly TimeSpan ProjectLoadSettling = TimeSpan.FromSeconds(1.5);
         private static readonly TimeSpan ProjectLoadRetryWindow = TimeSpan.FromSeconds(90);
         private const int MaxProjectLoadRetries = 15;
@@ -60,6 +60,20 @@ namespace AvaloniaVs.Editor
         private string _xamlProjectPath = "";
         private PreviewerTheme _theme;
         private DesignSize? _designSize; // form factor preset; null = the document's own design size
+
+        // Start-up timing ("preview shown after ..." in the log), reset by every (re)start.
+        private readonly System.Diagnostics.Stopwatch _startClock = new System.Diagnostics.Stopwatch();
+        private readonly System.Text.StringBuilder _startPhases = new System.Text.StringBuilder();
+        private long _lastPhaseMs;
+        private bool _firstFramePending;
+        private long _xamlSentMs = -1;
+
+        private void MarkPhase(string phase)
+        {
+            var now = _startClock.ElapsedMilliseconds;
+            _startPhases.Append(_startPhases.Length == 0 ? "" : ", ").Append(phase).Append(' ').Append(now - _lastPhaseMs).Append(" ms");
+            _lastPhaseMs = now;
+        }
 
         // What was last sent to the designer, to map the positions it reports back to the editor.
         private XamlSourceMap? _sentMap;
@@ -166,6 +180,10 @@ namespace AvaloniaVs.Editor
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             _pane.SetStatus(PreviewStatus.Starting, null);
             _pane.ShowError(null, null);
+            _startClock.Restart();
+            _startPhases.Clear();
+            _lastPhaseMs = 0;
+            _firstFramePending = true;
             var name = Path.GetFileName(_filePath);
 
             // 1. Projects.
@@ -214,6 +232,7 @@ namespace AvaloniaVs.Editor
             }
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             if (generation != _generation) return;
+            MarkPhase("projects");
 
             var problems = parameters.Validate();
             if (problems.Count > 0)
@@ -265,9 +284,10 @@ namespace AvaloniaVs.Editor
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (generation != _generation)
                 {
-                    ShadowCopy.TryDelete(shadowDir);
+                    ShadowCopy.Release(shadowDir);
                     return;
                 }
+                MarkPhase("shadow copy");
             }
 
             var session = new PreviewerSession(parameters, line => OutputLog.Write(LogVerbosity.Debug, $"{name}: {line}"))
@@ -297,7 +317,7 @@ namespace AvaloniaVs.Editor
                 _ = Task.Run(async () =>
                 {
                     await Task.Delay(500);
-                    ShadowCopy.TryDelete(dir);
+                    ShadowCopy.Release(dir);
                 });
             }
 
@@ -351,6 +371,7 @@ namespace AvaloniaVs.Editor
 
         private void OnSessionStarted()
         {
+            if (_firstFramePending) MarkPhase("host start");
             _projectRetries = 0;
             _pane.SetStatus(PreviewStatus.Working, null);
             SendDpi();
@@ -359,6 +380,7 @@ namespace AvaloniaVs.Editor
 
         private void OnXamlResult(UpdateXamlResultMessage result)
         {
+            if (_firstFramePending) MarkPhase("XAML load");
             if (result.Error != null || result.Exception != null)
             {
                 var location = result.Exception?.GetLocation();
@@ -405,6 +427,17 @@ namespace AvaloniaVs.Editor
         private void PresentFrame(PreviewerSession session, FrameMessage frame)
         {
             _frameLimiter.MarkPresented(DateTime.UtcNow);
+            if (_firstFramePending)
+            {
+                _firstFramePending = false;
+                MarkPhase("first frame");
+                OutputLog.Write($"{Path.GetFileName(_filePath)}: preview shown after {_startClock.ElapsedMilliseconds} ms ({_startPhases})");
+            }
+            else if (_xamlSentMs >= 0)
+            {
+                OutputLog.Write(LogVerbosity.Debug, $"{Path.GetFileName(_filePath)}: edit shown after {_startClock.ElapsedMilliseconds - _xamlSentMs} ms");
+            }
+            _xamlSentMs = -1;
             _pane.RenderFrame(frame);
         }
 
@@ -416,6 +449,7 @@ namespace AvaloniaVs.Editor
             var map = XamlPreprocessor.Prepare(snapshot.GetText(), Options.CreateThemeSettings(_theme), _designSize);
             _sentSnapshot = snapshot;
             _sentMap = map;
+            if (!_firstFramePending) _xamlSentMs = _startClock.ElapsedMilliseconds;
             _ = session.UpdateXamlAsync(map.SentText, _xamlProjectPath);
         }
 
