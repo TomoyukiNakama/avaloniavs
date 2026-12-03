@@ -11,7 +11,7 @@
   "groupIdentity": "XamlPane.Templates.CrossPlatformApp",
   "name": "XamlPane Cross-Platform App",
   "shortName": "xamlpane-xplat",
-  "description": "An Avalonia MVVM application with a shared project and desktop and browser (WebAssembly) heads. Needs the .NET 10 SDK; the browser head needs the wasm-tools workload.",
+  "description": "An Avalonia® MVVM application with a shared project and desktop and browser (WebAssembly) heads. Needs the .NET 10 SDK; the browser head needs the wasm-tools workload. Avalonia is a registered trademark of AvaloniaUI OÜ.",
   "sourceName": "XamlPaneCrossTemplate",
   "preferNameDirectory": true,
   "tags": {

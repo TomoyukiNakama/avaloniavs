@@ -2,7 +2,7 @@
 <VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
   <TemplateData>
     <Name>XamlPane Resource Dictionary</Name>
-    <Description>An Avalonia ResourceDictionary (.axaml).</Description>
+    <Description>An Avalonia&#174; ResourceDictionary (.axaml).</Description>
     <Icon>Icon.png</Icon>
     <ProjectType>CSharp</ProjectType>
     <DefaultName>Resources1.axaml</DefaultName>

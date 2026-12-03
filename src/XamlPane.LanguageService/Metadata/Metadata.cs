@@ -15,7 +15,7 @@ namespace XamlPane.LanguageService.Metadata
         public bool HasSetter { get; set; }
         public bool IsStatic { get; set; }
 
-        /// <summary>Marked with Avalonia's [Content] attribute.</summary>
+        /// <summary>Marked with the [Content] attribute of the Avalonia framework.</summary>
         public bool IsContent { get; set; }
 
         /// <summary>Usable as an XML attribute or property element: settable, or a collection that can be added to.</summary>

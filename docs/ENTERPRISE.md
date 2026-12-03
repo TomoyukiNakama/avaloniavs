@@ -8,7 +8,7 @@ xamlpane (Visual Studio 拡張機能と VS Code 拡張機能) を使うときに
 | プロセス | 内容 |
 |---|---|
 | `devenv.exe` (VS) | 拡張機能本体は VS のプロセス内で動きます。 |
-| `dotnet.exe exec … <拡張機能のフォルダー>\PreviewHost\XamlPane.PreviewHost.dll …` | プレビューを描画するプロセス (xamlpane 独自のプレビューホスト)。プレビュー対象のアプリ (利用者がビルドした dll) とその Avalonia をこのプロセスが読み込み、`App` やコントロール、デザイン時データなどの利用者コードを実行します。画面には何も表示しません (Avalonia.Headless で描画)。XAML のコンパイルには Avalonia の NuGet パッケージに含まれる `Avalonia.Designer.HostApp.dll` (`%USERPROFILE%\.nuget\packages\avalonia\<版>\tools\<tfm>\designer\`) をライブラリとして読み込みます。x86 専用アプリでは x86 版の `dotnet.exe` を使います。 |
+| `dotnet.exe exec … <拡張機能のフォルダー>\PreviewHost\XamlPane.PreviewHost.dll …` | プレビューを描画するプロセス (xamlpane 独自のプレビューホスト)。プレビュー対象のアプリ (利用者がビルドした dll) とそれが使う Avalonia® フレームワークをこのプロセスが読み込み、`App` やコントロール、デザイン時データなどの利用者コードを実行します。画面には何も表示しません (Avalonia.Headless で描画)。XAML のコンパイルには Avalonia の NuGet パッケージに含まれる `Avalonia.Designer.HostApp.dll` (`%USERPROFILE%\.nuget\packages\avalonia\<版>\tools\<tfm>\designer\`) をライブラリとして読み込みます。x86 専用アプリでは x86 版の `dotnet.exe` を使います。 |
 | `<拡張機能のフォルダー>\PreviewHost\v11-netfx\XamlPane.PreviewHost.V11.exe` (x86 専用アプリは `v11-netfx-x86`) | .NET Framework 向けの Avalonia 11 アプリのときの描画プロセス。アプリの出力フォルダを基準にした AppDomain でアプリを読み込みます。Avalonia 11 の .NET アプリでは `PreviewHost\v11-netcore\XamlPane.PreviewHost.V11.dll` を `dotnet.exe exec` で起動します。 |
 | `dotnet.exe restore` | アプリと同じ版の `Avalonia.Headless` が NuGet キャッシュに無いときだけ、最初の 1 回、`%TEMP%\xamlpane-headless-restore\<版>\` で実行します (利用者のビルドと同じ NuGet フィード・設定を使います)。 |
 | `dotnet.exe XamlPane.Server.dll` | VS Code 拡張機能のみ。言語サーバー兼プレビュー管理。 |
@@ -84,3 +84,7 @@ $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 - 署名ありと署名なしのビルドを切り替えるときは `/t:Rebuild` を使ってください (署名済みの中間ファイルがそのまま使われることがあるため)。
 - `signtool.exe` が見つからない場合は `/p:XamlPaneSignToolPath=...\signtool.exe` で指定します。
 - パスワードはビルドログに出さないようにしていますが、コマンド履歴には残るので扱いに注意してください。
+
+---
+
+Avalonia は AvaloniaUI OÜ の登録商標です (Avalonia is a registered trademark of AvaloniaUI OÜ.)。

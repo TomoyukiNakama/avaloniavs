@@ -4,7 +4,7 @@ An unofficial XAML previewer and editing toolkit for [Avalonia®](https://avalon
 and **Visual Studio Code**.
 
 The preview is drawn by XamlPane's own preview host: it loads your application and renders the XAML offscreen with
-the application's own Avalonia version, so what you see is what Avalonia renders. It talks to the IDE over a named
+the version of the Avalonia framework your application uses, so what you see is what the framework renders. It talks to the IDE over a named
 pipe; no TCP port is opened (see [docs/OWN-PREVIEWER.md](docs/OWN-PREVIEWER.md), in Japanese). The editing features
 live in editor-independent libraries; Visual Studio uses them directly and VS Code through a language server.
 
@@ -110,7 +110,7 @@ published under a name that contained that mark; it was renamed to follow the
 ## 日本語
 
 Avalonia® アプリケーション向けの非公式な XAML プレビューアー兼編集支援ツールです。Visual Studio 2022 / 2026 と Visual Studio Code で
-使えます。プレビューは XamlPane 独自のプレビューホストが、アプリ自身の Avalonia で描画します（TCP は使わず名前付きパイプで通信）。
+使えます。プレビューは XamlPane 独自のプレビューホストが、アプリ自身が使う Avalonia フレームワークで描画します（TCP は使わず名前付きパイプで通信）。
 
 - **インストール**: 改名に伴い Marketplace からはいったん取り下げています（XamlPane として再公開予定）。それまでは
   [リリース](../../releases/latest)の `.vsix` ファイルから入れられます。

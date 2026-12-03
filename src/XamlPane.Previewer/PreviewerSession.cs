@@ -319,7 +319,7 @@ namespace XamlPane.Previewer
                 .Byte((byte)kind).Double(m.X).Double(m.Y).Int(wireButton).Int(ToRawModifiers(m.Modifiers)).Double(dx).Double(dy));
         }
 
-        /// <summary>Avalonia's RawInputModifiers flags.</summary>
+        /// <summary>The RawInputModifiers flags of the Avalonia framework.</summary>
         internal static int ToRawModifiers(IEnumerable<InputModifiers> modifiers)
         {
             var raw = 0;

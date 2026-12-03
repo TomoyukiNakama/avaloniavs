@@ -2,7 +2,7 @@
 <VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
   <TemplateData>
     <Name>XamlPane Window</Name>
-    <Description>An Avalonia Window (.axaml) with its code-behind.</Description>
+    <Description>An Avalonia&#174; Window (.axaml) with its code-behind.</Description>
     <Icon>Icon.png</Icon>
     <ProjectType>CSharp</ProjectType>
     <DefaultName>Window1.axaml</DefaultName>

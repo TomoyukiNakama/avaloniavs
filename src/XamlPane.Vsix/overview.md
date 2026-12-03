@@ -1,8 +1,8 @@
 # XamlPane
 
 An **unofficial** XAML previewer and editing toolkit for [Avalonia®](https://avaloniaui.net/) applications in Visual Studio 2022
-and 2026. The preview is rendered with your application's own Avalonia (in XamlPane's own preview host,
-connected over a named pipe, no TCP), so what you see is what Avalonia renders.
+and 2026. The preview is rendered with the Avalonia framework your application uses (in XamlPane's own preview host,
+connected over a named pipe, no TCP), so what you see is what the framework renders.
 
 > Not affiliated with, sponsored by or endorsed by AvaloniaUI OÜ. Avalonia is a registered trademark of AvaloniaUI OÜ.
 > An early version (0.x): please report problems on

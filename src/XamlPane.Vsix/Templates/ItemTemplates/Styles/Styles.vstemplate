@@ -2,7 +2,7 @@
 <VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
   <TemplateData>
     <Name>XamlPane Styles</Name>
-    <Description>An Avalonia Styles file (.axaml) with a previewer section.</Description>
+    <Description>An Avalonia&#174; Styles file (.axaml) with a previewer section.</Description>
     <Icon>Icon.png</Icon>
     <ProjectType>CSharp</ProjectType>
     <DefaultName>Styles1.axaml</DefaultName>

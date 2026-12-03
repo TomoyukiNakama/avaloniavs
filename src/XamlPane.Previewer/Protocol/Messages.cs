@@ -2,7 +2,7 @@ using System;
 
 namespace XamlPane.Previewer.Protocol
 {
-    // The IDE-side model of a preview session. The names come from Avalonia's designer protocol, which xamlpane used
+    // The IDE-side model of a preview session. The names come from the Avalonia designer protocol, which xamlpane used
     // until it got its own preview host; PreviewerSession translates them to the host's own wire format (Wire/HostWire.cs).
 
     public abstract class AvaloniaMessage { }

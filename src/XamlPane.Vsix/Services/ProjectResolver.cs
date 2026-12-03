@@ -177,7 +177,7 @@ namespace XamlPane.Services
         }
 
         /// <summary>
-        /// Path of the XAML file inside its project, e.g. "/Views/MainWindow.axaml" (what Avalonia's
+        /// Path of the XAML file inside its project, e.g. "/Views/MainWindow.axaml" (what the Avalonia
         /// UpdateXamlMessage.XamlFileProjectPath expects; used to resolve relative resources).
         /// </summary>
         public static string GetProjectRelativePath(VsProject project, string filePath)

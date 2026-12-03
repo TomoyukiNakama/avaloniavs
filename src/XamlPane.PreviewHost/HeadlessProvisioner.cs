@@ -5,8 +5,8 @@ using System.IO;
 namespace XamlPane.PreviewHost
 {
     /// <summary>
-    /// Avalonia.Headless implements Avalonia's private platform interfaces, which change between minor versions: only the
-    /// exact version of the app's Avalonia works (12.0's copy fails on 12.2 with a TypeLoadException). It is not part of a
+    /// Avalonia.Headless implements private platform interfaces of the Avalonia framework, which change between minor versions: only the
+    /// exact version the app uses works (12.0's copy fails on 12.2 with a TypeLoadException). It is not part of a
     /// normal app, so when the NuGet cache doesn't have that version yet, it is restored once with "dotnet restore" of a
     /// throw-away project (same feeds and credentials as the user's own builds).
     /// </summary>

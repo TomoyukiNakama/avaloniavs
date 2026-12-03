@@ -9,7 +9,7 @@
   "groupIdentity": "XamlPane.Templates.App",
   "name": "XamlPane App",
   "shortName": "xamlpane-app",
-  "description": "A desktop application (Windows, Linux, macOS) built with Avalonia.",
+  "description": "A desktop application (Windows, Linux, macOS) built with Avalonia®. Avalonia is a registered trademark of AvaloniaUI OÜ.",
   "sourceName": "XamlPaneAppTemplate",
   "preferNameDirectory": true,
   "tags": {

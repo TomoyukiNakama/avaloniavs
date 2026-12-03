@@ -129,7 +129,7 @@ namespace XamlPane.LanguageService
 
         // ------------------------------------------------------------------ toolbox
 
-        /// <summary>Every control the project can put into markup: Avalonia's and the user's own.</summary>
+        /// <summary>Every control the project can put into markup: those of the Avalonia framework and the user's own.</summary>
         public List<ToolboxItem> GetToolboxItems()
         {
             var items = new List<ToolboxItem>();

@@ -10,7 +10,7 @@
   "groupIdentity": "XamlPane.Templates.MvvmApp",
   "name": "XamlPane MVVM App",
   "shortName": "xamlpane-mvvm",
-  "description": "A desktop application built with Avalonia using the MVVM pattern (CommunityToolkit.Mvvm, compiled bindings).",
+  "description": "A desktop application built with Avalonia® using the MVVM pattern (CommunityToolkit.Mvvm, compiled bindings). Avalonia is a registered trademark of AvaloniaUI OÜ.",
   "sourceName": "XamlPaneMvvmTemplate",
   "preferNameDirectory": true,
   "tags": {

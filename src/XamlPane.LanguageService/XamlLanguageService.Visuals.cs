@@ -244,7 +244,7 @@ namespace XamlPane.LanguageService
             return result;
         }
 
-        /// <summary>Avalonia's parsing rules: 1 value = all four; 2 values = Thickness (horizontal, vertical) or CornerRadius (top, bottom).</summary>
+        /// <summary>The Avalonia parsing rules: 1 value = all four; 2 values = Thickness (horizontal, vertical) or CornerRadius (top, bottom).</summary>
         private static double[]? Expand(double[] v, ThicknessKind kind) => v.Length switch
         {
             1 => new[] { v[0], v[0], v[0], v[0] },

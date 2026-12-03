@@ -11,7 +11,7 @@ namespace XamlPane
 {
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
     [Guid(PackageGuidString)]
-    [InstalledProductRegistration("XamlPane", "Live XAML previewer for Avalonia apps", "0.1.2")]
+    [InstalledProductRegistration("XamlPane", "Unofficial live XAML previewer for Avalonia® apps. Avalonia is a registered trademark of AvaloniaUI OÜ.", "0.1.2")]
     // Open *.axaml with the core text editor + the XML language service (completion, outlining, validation).
     [ProvideLanguageExtension(XmlLanguageServiceGuid, ".axaml")]
     [ProvideLanguageExtension(XmlLanguageServiceGuid, ".paml")]

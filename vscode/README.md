@@ -1,7 +1,7 @@
 # XamlPane
 
 An **unofficial** XAML previewer and editing toolkit for [Avalonia®](https://avaloniaui.net/) applications in VS Code. The preview
-is rendered with your application's own Avalonia (in XamlPane's own preview host, no TCP), so what you see is what Avalonia renders. The same engine
+is rendered with the Avalonia framework your application uses (in XamlPane's own preview host, no TCP), so what you see is what the framework renders. The same engine
 as the [Visual Studio extension](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.xamlpane-vs),
 behind a language server.
 
@@ -21,7 +21,7 @@ Developed and tested with Avalonia 12.2 on Windows and Linux; macOS has not been
 ## Features
 
 - Live preview beside the editor (`XamlPane: Show Preview`, or the button in the editor title bar): rendered by the
-  application's own Avalonia (in XamlPane's own preview host, no TCP), updated as you type; pointer input is forwarded; Ctrl+Click (Cmd+Click)
+  Avalonia framework your application uses (in XamlPane's own preview host, no TCP), updated as you type; pointer input is forwarded; Ctrl+Click (Cmd+Click)
   an element to go to its markup; XAML errors with a link to the line. Toolbar: host application (when several can
   host the document), zoom (also Ctrl+Wheel), theme variant, form factor (phone, tablet, 720p ...) with rotation.
 - Completion, hover, go to definition, diagnostics (XP001...) with quick fixes, refactorings, outline/breadcrumbs,

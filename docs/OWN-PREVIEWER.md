@@ -13,7 +13,7 @@ VS / LSP サーバー ──TCP(127.0.0.1, tcp-bson)── Avalonia.Designer.Hos
 
 問題点
 - IDE 側で TCP リスナーを開く（ロックダウン環境・セキュリティ製品・ポリシーで止められる、ポート枯渇・誤接続の余地）。
-- 描画・入力・フレーム制御が Avalonia の designer プロトコルに縛られる（ACK を誤ると固まる、要素の当たり判定は
+- 描画・入力・フレーム制御が Avalonia® の designer プロトコルに縛られる（ACK を誤ると固まる、要素の当たり判定は
   startup hook で横から取るしかない、テキスト入力・オーバーレイ・要素単位の描画などが拡張できない）。
 - HTML 方式は designer host がさらに HTTP/WebSocket サーバーを開く。
 
@@ -23,9 +23,9 @@ VS / LSP サーバー ──TCP(127.0.0.1, tcp-bson)── Avalonia.Designer.Hos
 |---|---|---|---|
 | A. 完全自前レンダラ | Avalonia XAML を自前で解釈し WPF / 独自描画で再現 | 低（テーマ・ユーザーコントロール・スタイル・テンプレート・バインディングを再実装する必要がある） | 不採用 |
 | B. designer host の transport だけ差し替え | HostApp を使い続け、TCP の代わりの transport を注入 | 高 | 不可：transport は `tcp-bson` / `file` 固定、窓実装 `PreviewerWindowingPlatform` は internal |
-| C. **自前ホスト + 自前描画ループ** | 自前のホストプロセスがアプリの Avalonia で XAML を読み込み、自分で描画してパイプで送る | 高（アプリ自身の Avalonia・テーマ・コントロールで描く） | **採用** |
+| C. **自前ホスト + 自前描画ループ** | 自前のホストプロセスがアプリが使う Avalonia フレームワークで XAML を読み込み、自分で描画してパイプで送る | 高（アプリ自身が使う Avalonia フレームワーク・テーマ・コントロールで描く） | **採用** |
 
-C を選んだ理由: 見た目の正しさは「アプリと同じ Avalonia で描く」ことでしか担保できない（A は不可能に近い）。一方で
+C を選んだ理由: 見た目の正しさは「アプリと同じ Avalonia フレームワークで描く」ことでしか担保できない（A は不可能に近い）。一方で
 「どう起動し・どう描き・どう送り・どう入力するか」は全部こちらで持てる。
 
 ## 採用方式（C）の構成
@@ -100,3 +100,7 @@ x86 用に `.X86`）。11 と 12 の差はリフレクションで吸収（`Desi
 - Headless は .NET Framework では `lib/netstandard2.0` を使う。
 - Avalonia 11 では空の `ChromeOverlayLayer` がウィンドウ全体を覆うため、当たり判定は中身の無いオーバーレイ層を飛ばす。
 - テスト: `Avalonia11PreviewTests`（net8.0 / net48 で描画・Ctrl+Click の判定・クリック・エラー位置）。VS 2026 で両方確認済み。
+
+---
+
+Avalonia は AvaloniaUI OÜ の登録商標です (Avalonia is a registered trademark of AvaloniaUI OÜ.)。

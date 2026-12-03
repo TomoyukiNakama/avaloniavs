@@ -196,7 +196,7 @@ namespace XamlPane.Language
             Geometry geometry;
             try
             {
-                // Avalonia's path markup is WPF's mini-language (F0/F1, M, L, H, V, C, Q, S, T, A, Z).
+                // The Avalonia path markup is WPF's mini-language (F0/F1, M, L, H, V, C, Q, S, T, A, Z).
                 geometry = Geometry.Parse(visual.Data);
             }
             catch (Exception e) when (e is FormatException || e is InvalidOperationException || e is ArgumentException)

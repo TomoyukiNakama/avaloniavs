@@ -15,7 +15,7 @@
     <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
     <RollForward>Major</RollForward>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- [PrivateApi] members are hidden by Avalonia's build targets; we exclude those targets anyway (no build assets). -->
+    <!-- [PrivateApi] members are hidden by the Avalonia build targets; we exclude those targets anyway (no build assets). -->
     <NoWarn>$(NoWarn);NU1701</NoWarn>
   </PropertyGroup>
 

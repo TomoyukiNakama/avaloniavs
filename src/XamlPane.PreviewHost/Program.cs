@@ -154,7 +154,7 @@ namespace XamlPane.PreviewHost
 
     /// <summary>
     /// Finds the assemblies that are not in the app's deps.json: the XAML compiler and Avalonia.Headless. Avalonia.Headless
-    /// must be the exact version of the app's Avalonia (it implements Avalonia's private interfaces): the app's own output
+    /// must be the exact version of the Avalonia framework the app uses (it implements private interfaces of the framework): the app's own output
     /// folder, then the NuGet cache copy of that version (see <see cref="HeadlessProvisioner"/>), then --probe folders.
     /// </summary>
     internal static class AssemblyResolver

@@ -21,7 +21,7 @@ const formFactors: { name: string; size?: Size }[] = [
 ];
 
 /**
- * The live preview: a webview beside the editor that draws the frames the language server forwards from Avalonia's
+ * The live preview: a webview beside the editor that draws the frames the language server forwards from the Avalonia
  * designer host, sends pointer input back, and goes to an element's markup on Ctrl+Click.
  */
 export class PreviewPanel {

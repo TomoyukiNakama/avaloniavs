@@ -10,7 +10,7 @@
     <PackageVersion>1.0.0</PackageVersion>
     <Title>XamlPane project templates</Title>
     <Authors>xamlpane</Authors>
-    <Description>Project templates for Avalonia® applications: desktop app, MVVM app, cross-platform app (desktop + browser).</Description>
+    <Description>Project templates for Avalonia® applications: desktop app, MVVM app, cross-platform app (desktop + browser). Not affiliated with AvaloniaUI OÜ. Avalonia is a registered trademark of AvaloniaUI OÜ.</Description>
     <PackageTags>dotnet-new;templates;axaml</PackageTags>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>

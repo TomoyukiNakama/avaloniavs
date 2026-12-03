@@ -2,7 +2,7 @@
 <VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
   <TemplateData>
     <Name>XamlPane User Control</Name>
-    <Description>An Avalonia UserControl (.axaml) with its code-behind.</Description>
+    <Description>An Avalonia&#174; UserControl (.axaml) with its code-behind.</Description>
     <Icon>Icon.png</Icon>
     <ProjectType>CSharp</ProjectType>
     <DefaultName>UserControl1.axaml</DefaultName>
