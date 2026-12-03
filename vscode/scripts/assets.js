@@ -1,12 +1,12 @@
 // Generates the extension's snippets and item templates from the Visual Studio extension's files, so that both
 // editors offer the same ones:
-//   ../src/AvaloniaVs.Vsix/Templates/Snippets/{Xaml,CSharp}/*.snippet  ->  snippets/{axaml,csharp}.json
-//   ../src/AvaloniaVs.Vsix/Templates/ItemTemplates/*                   ->  templates/* and templates/templates.json
+//   ../src/XamlPane.Vsix/Templates/Snippets/{Xaml,CSharp}/*.snippet  ->  snippets/{axaml,csharp}.json
+//   ../src/XamlPane.Vsix/Templates/ItemTemplates/*                   ->  templates/* and templates/templates.json
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const source = path.join(root, '..', 'src', 'AvaloniaVs.Vsix', 'Templates');
+const source = path.join(root, '..', 'src', 'XamlPane.Vsix', 'Templates');
 
 const decode = text => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 const tag = (xml, name) => {

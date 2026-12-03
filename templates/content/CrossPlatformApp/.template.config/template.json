@@ -1,18 +1,18 @@
 {
   "$schema": "http://json.schemastore.org/template",
-  "author": "avaloniavs",
+  "author": "xamlpane",
   "classifications": [
     "Desktop",
     "Web",
-    "Avalonia",
+    "XamlPane",
     "MVVM"
   ],
-  "identity": "AvaloniaVs.Templates.CrossPlatformApp",
-  "groupIdentity": "AvaloniaVs.Templates.CrossPlatformApp",
-  "name": "Avalonia Cross-Platform App",
-  "shortName": "avaloniavs-xplat",
+  "identity": "XamlPane.Templates.CrossPlatformApp",
+  "groupIdentity": "XamlPane.Templates.CrossPlatformApp",
+  "name": "XamlPane Cross-Platform App",
+  "shortName": "xamlpane-xplat",
   "description": "An Avalonia MVVM application with a shared project and desktop and browser (WebAssembly) heads. Needs the .NET 10 SDK; the browser head needs the wasm-tools workload.",
-  "sourceName": "AvaloniaCrossTemplate",
+  "sourceName": "XamlPaneCrossTemplate",
   "preferNameDirectory": true,
   "tags": {
     "language": "C#",
@@ -20,13 +20,13 @@
   },
   "primaryOutputs": [
     {
-      "path": "AvaloniaCrossTemplate/AvaloniaCrossTemplate.csproj"
+      "path": "XamlPaneCrossTemplate/XamlPaneCrossTemplate.csproj"
     },
     {
-      "path": "AvaloniaCrossTemplate.Desktop/AvaloniaCrossTemplate.Desktop.csproj"
+      "path": "XamlPaneCrossTemplate.Desktop/XamlPaneCrossTemplate.Desktop.csproj"
     },
     {
-      "path": "AvaloniaCrossTemplate.Browser/AvaloniaCrossTemplate.Browser.csproj"
+      "path": "XamlPaneCrossTemplate.Browser/XamlPaneCrossTemplate.Browser.csproj"
     }
   ]
 }

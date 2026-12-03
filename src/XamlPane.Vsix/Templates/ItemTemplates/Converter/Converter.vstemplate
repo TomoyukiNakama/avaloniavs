@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
+  <TemplateData>
+    <Name>XamlPane Value Converter</Name>
+    <Description>A class implementing Avalonia.Data.Converters.IValueConverter.</Description>
+    <Icon>Icon.png</Icon>
+    <ProjectType>CSharp</ProjectType>
+    <DefaultName>ValueConverter1.cs</DefaultName>
+    <SortOrder>60</SortOrder>
+    <ShowByDefault>true</ShowByDefault>
+  </TemplateData>
+  <TemplateContent>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$fileinputname$.cs">Converter.cs</ProjectItem>
+  </TemplateContent>
+</VSTemplate>

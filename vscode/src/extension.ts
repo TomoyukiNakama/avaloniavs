@@ -8,9 +8,9 @@ import { registerColorSchemes } from './colorScheme';
 
 let client: LanguageClient | undefined;
 
-/** The settings the language server uses (see ServerSettings in src/AvaloniaVs.Server). */
+/** The settings the language server uses (see ServerSettings in src/XamlPane.Server). */
 function serverSettings(): Record<string, unknown> {
-    const config = vscode.workspace.getConfiguration('avaloniavs');
+    const config = vscode.workspace.getConfiguration('xamlpane');
     return {
         diagnostics: config.get<boolean>('diagnostics.enabled', true),
         styleIndicators: config.get<boolean>('styleIndicators.enabled', true),
@@ -22,7 +22,7 @@ function serverSettings(): Record<string, unknown> {
         lightThemeStyle: config.get<string>('preview.lightThemeStyle', ''),
         darkThemeStyle: config.get<string>('preview.darkThemeStyle', ''),
         // Links inside a document (the "S" style indicators) go through this command.
-        revealCommand: 'avaloniavs.reveal',
+        revealCommand: 'xamlpane.reveal',
         // The semantic token types "xamlElement", "xamlProperty"... are declared in package.json.
         xamlTokenTypes: true,
     };
@@ -31,10 +31,10 @@ function serverSettings(): Record<string, unknown> {
 export async function activate(context: vscode.ExtensionContext): Promise<unknown> {
     registerNewItem(context);
 
-    const config = vscode.workspace.getConfiguration('avaloniavs');
-    const serverDll = config.get<string>('server.path') || context.asAbsolutePath('server/AvaloniaVs.Server.dll');
+    const config = vscode.workspace.getConfiguration('xamlpane');
+    const serverDll = config.get<string>('server.path') || context.asAbsolutePath('server/XamlPane.Server.dll');
     if (!fs.existsSync(serverDll)) {
-        void vscode.window.showErrorMessage(`Avalonia XAML: the language server was not found at ${serverDll}.`);
+        void vscode.window.showErrorMessage(`XamlPane: the language server was not found at ${serverDll}.`);
         return undefined;
     }
 
@@ -50,7 +50,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
             fileEvents: vscode.workspace.createFileSystemWatcher('**/*.csproj'),
         },
     };
-    client = new LanguageClient('avaloniavs', 'Avalonia XAML', serverOptions, clientOptions);
+    client = new LanguageClient('xamlpane', 'XamlPane', serverOptions, clientOptions);
     const started = client.start();
     context.subscriptions.push({ dispose: () => void client?.stop() });
 
@@ -65,11 +65,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
 
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration(async e => {
-            if (e.affectsConfiguration('avaloniavs')) {
-                void (await withClient())?.sendNotification('avalonia/configuration', serverSettings());
+            if (e.affectsConfiguration('xamlpane')) {
+                void (await withClient())?.sendNotification('xamlpane/configuration', serverSettings());
             }
         }),
-        vscode.commands.registerCommand('avaloniavs.showLog', () => client?.outputChannel.show()),
+        vscode.commands.registerCommand('xamlpane.showLog', () => client?.outputChannel.show()),
         // A toolbox item dropped into the editor: the element is inserted at that position, with its namespace.
         vscode.languages.registerDocumentDropEditProvider({ language: 'axaml' }, {
             async provideDocumentDropEdits(document, position, dataTransfer) {
@@ -78,7 +78,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
                 if (!type || !running) {
                     return undefined;
                 }
-                const edit = await running.sendRequest<LspWorkspaceEdit | null>('avalonia/insertElement', {
+                const edit = await running.sendRequest<LspWorkspaceEdit | null>('xamlpane/insertElement', {
                     textDocument: { uri: document.uri.toString() },
                     position: running.code2ProtocolConverter.asPosition(position),
                     type,
@@ -91,7 +91,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
                 return drop;
             },
         }),
-        vscode.commands.registerCommand('avaloniavs.reveal', async (uri: string, line: number, character: number) => {
+        vscode.commands.registerCommand('xamlpane.reveal', async (uri: string, line: number, character: number) => {
             const position = new vscode.Position(line, character);
             const target = vscode.Uri.parse(uri);
             const shown = vscode.window.visibleTextEditors.find(e => e.document.uri.toString() === target.toString());
@@ -99,20 +99,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
             editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
         }),
         // With a type name (from the toolbox): inserts that control; without: asks which one.
-        vscode.commands.registerCommand('avaloniavs.insertControl', async (type?: string) => {
+        vscode.commands.registerCommand('xamlpane.insertControl', async (type?: string) => {
             const editor = vscode.window.activeTextEditor?.document.languageId === 'axaml' ? vscode.window.activeTextEditor
                 : vscode.window.visibleTextEditors.find(e => e.document.languageId === 'axaml');
             const running = await withClient();
             if (!editor || !running) {
-                void vscode.window.showInformationMessage('Avalonia: open an .axaml file to insert a control into.');
+                void vscode.window.showInformationMessage('XamlPane: open an .axaml file to insert a control into.');
                 return;
             }
             const uri = editor.document.uri.toString();
             let label = type?.substring(type.lastIndexOf('.') + 1);
             if (typeof type !== 'string') {
-                const items = await running.sendRequest<{ name: string; fullName: string; category: string }[]>('avalonia/toolbox', { uri });
+                const items = await running.sendRequest<{ name: string; fullName: string; category: string }[]>('xamlpane/toolbox', { uri });
                 if (!items || items.length === 0) {
-                    void vscode.window.showInformationMessage('Avalonia: no controls found. Build the project first.');
+                    void vscode.window.showInformationMessage('XamlPane: no controls found. Build the project first.');
                     return;
                 }
                 const picked = await vscode.window.showQuickPick(
@@ -124,13 +124,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
                 type = picked.fullName;
                 label = picked.label;
             }
-            const edit = await running.sendRequest<LspWorkspaceEdit | null>('avalonia/insertElement', {
+            const edit = await running.sendRequest<LspWorkspaceEdit | null>('xamlpane/insertElement', {
                 textDocument: { uri },
                 position: running.code2ProtocolConverter.asPosition(editor.selection.active),
                 type,
             });
             if (!edit) {
-                void vscode.window.showInformationMessage(`Avalonia: put the caret between elements to insert ${label}.`);
+                void vscode.window.showInformationMessage(`XamlPane: put the caret between elements to insert ${label}.`);
                 return;
             }
             await vscode.workspace.applyEdit(await running.protocol2CodeConverter.asWorkspaceEdit(edit));

@@ -1,0 +1,110 @@
+<Project>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <RootNamespace>XamlPane</RootNamespace>
+    <AssemblyName>XamlPane.Vsix</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+
+    <!-- VSIX packaging (Microsoft.VSSDK.BuildTools) -->
+    <GeneratePkgDefFile>true</GeneratePkgDefFile>
+    <UseCodebase>true</UseCodebase>
+    <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
+    <IncludeDebugSymbolsInVSIXContainer>true</IncludeDebugSymbolsInVSIXContainer>
+    <IncludeDebugSymbolsInLocalVSIXDeployment>true</IncludeDebugSymbolsInLocalVSIXDeployment>
+    <CopyBuildOutputToOutputDirectory>true</CopyBuildOutputToOutputDirectory>
+    <CopyOutputSymbolsToOutputDirectory>true</CopyOutputSymbolsToOutputDirectory>
+    <!-- Only deploy into the experimental instance when building from inside Visual Studio (F5). -->
+    <DeployExtension Condition="'$(BuildingInsideVisualStudio)' != 'true'">false</DeployExtension>
+
+    <!-- F5: launch the experimental instance -->
+    <StartAction>Program</StartAction>
+    <StartProgram>$(DevEnvDir)devenv.exe</StartProgram>
+    <StartArguments>/rootsuffix Exp</StartArguments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 17.0 SDK = loads in every Visual Studio 2022 (17.x) and Visual Studio 2026 (18.x). -->
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="17.0.32112.339" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VSSDK.BuildTools" Version="17.14.2142" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- Only needed to sign the .vsix (see XamlPaneSignVsix); pass the same /p: to the restore. -->
+    <PackageReference Include="Microsoft.VSSDK.Vsixsigntool" Version="17.10.34916.79" PrivateAssets="all" ExcludeAssets="all" GeneratePathProperty="true"
+                      Condition="'$(XamlPaneSignPfx)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\XamlPane.Previewer\XamlPane.Previewer.csproj" />
+    <ProjectReference Include="..\XamlPane.LanguageService\XamlPane.LanguageService.csproj" />
+    <!-- The dotnet new template pack and the preview host are shipped with the extension, not referenced. -->
+    <ProjectReference Include="..\..\templates\XamlPane.Templates.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <ProjectReference Include="..\XamlPane.PreviewHost\XamlPane.PreviewHost.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <ProjectReference Include="..\XamlPane.PreviewHost.V11\XamlPane.PreviewHost.V11.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <ProjectReference Include="..\XamlPane.PreviewHost.V11.X86\XamlPane.PreviewHost.V11.X86.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <Reference Include="System.ComponentModel.Composition" />
+  </ItemGroup>
+
+  <!-- Item templates and snippets are content, not part of this assembly. -->
+  <ItemGroup>
+    <Compile Remove="Templates\**" />
+    <None Remove="Templates\**" />
+    <Page Remove="Templates\**" />
+    <XamlPaneItemTemplateDir Include="$([System.IO.Directory]::GetDirectories('$(MSBuildThisFileDirectory)Templates\ItemTemplates'))" />
+    <Content Include="Templates\Snippets\CSharp\*.snippet" IncludeInVSIX="true" VSIXSubPath="Snippets\CSharp" />
+    <Content Include="Templates\Snippets\Xaml\*.snippet" IncludeInVSIX="true" VSIXSubPath="Snippets\Xaml" />
+    <Content Include="Templates\Snippets.pkgdef" IncludeInVSIX="true" VSIXSubPath="." />
+    <!-- The `dotnet new` template pack (templates\): Visual Studio lists it in New Project through the TemplateEngine key in the pkgdef. -->
+    <Content Include="..\..\templates\bin\$(Configuration)\XamlPane.Templates.1.0.0.nupkg" Link="ProjectTemplatePack\XamlPane.Templates.1.0.0.nupkg" IncludeInVSIX="true" VSIXSubPath="ProjectTemplatePack" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="source.extension.vsixmanifest" SubType="Designer" />
+    <Content Include="Resources\Icon.png" IncludeInVSIX="true" />
+    <Content Include="..\..\LICENSE.md" Link="LICENSE.md" IncludeInVSIX="true" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" IncludeInVSIX="true" />
+    <Content Include="..\XamlPane.PreviewHost\bin\$(Configuration)\net8.0\XamlPane.PreviewHost.dll" Link="PreviewHost\XamlPane.PreviewHost.dll" IncludeInVSIX="true" VSIXSubPath="PreviewHost" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\XamlPane.PreviewHost.V11\bin\$(Configuration)\net8.0\XamlPane.PreviewHost.V11.dll" Link="PreviewHost\v11-netcore\XamlPane.PreviewHost.V11.dll" IncludeInVSIX="true" VSIXSubPath="PreviewHost\v11-netcore" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\XamlPane.PreviewHost.V11\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe" Link="PreviewHost\v11-netfx\XamlPane.PreviewHost.V11.exe" IncludeInVSIX="true" VSIXSubPath="PreviewHost\v11-netfx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\XamlPane.PreviewHost.V11\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe.config" Link="PreviewHost\v11-netfx\XamlPane.PreviewHost.V11.exe.config" IncludeInVSIX="true" VSIXSubPath="PreviewHost\v11-netfx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\XamlPane.PreviewHost.V11.X86\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe" Link="PreviewHost\v11-netfx-x86\XamlPane.PreviewHost.V11.exe" IncludeInVSIX="true" VSIXSubPath="PreviewHost\v11-netfx-x86" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\XamlPane.PreviewHost.V11.X86\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe.config" Link="PreviewHost\v11-netfx-x86\XamlPane.PreviewHost.V11.exe.config" IncludeInVSIX="true" VSIXSubPath="PreviewHost\v11-netfx-x86" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <!-- SDK-style projects don't import the VSIX build logic automatically. -->
+  <Import Project="$(VSToolsPath)\VSSDK\Microsoft.VsSDK.targets" Condition="'$(VSToolsPath)' != ''" />
+
+  <!-- DetokenizeVsixManifestSource does not rewrite an existing obj\extension.vsixmanifest, so edits to
+       source.extension.vsixmanifest (e.g. the version) never reach the .vsix. Always regenerate it. -->
+  <Target Name="XamlPaneRefreshVsixManifest" BeforeTargets="DetokenizeVsixManifestFile">
+    <Delete Files="$(IntermediateVsixManifest)" />
+  </Target>
+
+  <!-- Each Templates\ItemTemplates\<Name> folder becomes ItemTemplates\CSharp\XamlPane\<Name>.zip in the VSIX
+       ("XamlPane" is the category shown in Add New Item). -->
+  <Target Name="XamlPaneZipItemTemplates" BeforeTargets="GetVsixSourceItems;CreateVsixContainer" DependsOnTargets="">
+    <PropertyGroup>
+      <_XamlPaneTemplateZipDir>$(IntermediateOutputPath)ItemTemplates\</_XamlPaneTemplateZipDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(_XamlPaneTemplateZipDir)" />
+    <ZipDirectory SourceDirectory="%(XamlPaneItemTemplateDir.Identity)"
+                  DestinationFile="$(_XamlPaneTemplateZipDir)%(XamlPaneItemTemplateDir.Filename).zip"
+                  Overwrite="true" />
+    <ItemGroup>
+      <VSIXSourceItem Include="$(_XamlPaneTemplateZipDir)*.zip" VSIXSubPath="ItemTemplates\CSharp\XamlPane" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Optional: sign the .vsix with the PFX used for the assemblies (Directory.Build.targets, docs/ENTERPRISE.md). -->
+  <Target Name="XamlPaneSignVsix" AfterTargets="CreateVsixContainer" Condition="'$(XamlPaneSign)' == 'true'">
+    <Warning Condition="'$(XamlPaneSignPfx)' == ''"
+             Text="The assemblies were signed with the certificate store thumbprint, but the .vsix was not: VsixSignTool needs /p:XamlPaneSignPfx." />
+    <PropertyGroup>
+      <_XamlPaneVsixSignTool>$(PkgMicrosoft_VSSDK_Vsixsigntool)\tools\vssdk\vsixsigntool.exe</_XamlPaneVsixSignTool>
+    </PropertyGroup>
+    <Error Condition="'$(XamlPaneSignPfx)' != '' and !Exists('$(_XamlPaneVsixSignTool)')"
+           Text="vsixsigntool.exe not found at $(_XamlPaneVsixSignTool): build with /restore and the same /p:XamlPaneSignPfx." />
+    <Exec Condition="'$(XamlPaneSignPfx)' != ''" EchoOff="true"
+          Command="&quot;$(_XamlPaneVsixSignTool)&quot; sign /q $(_XamlPaneCertArgs) /fd sha256 $(_XamlPaneTimestampArgs) &quot;$(TargetVsixContainer)&quot;" />
+  </Target>
+</Project>

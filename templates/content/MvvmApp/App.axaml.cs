@@ -1,10 +1,10 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using AvaloniaMvvmTemplate.ViewModels;
-using AvaloniaMvvmTemplate.Views;
+using XamlPaneMvvmTemplate.ViewModels;
+using XamlPaneMvvmTemplate.Views;
 
-namespace AvaloniaMvvmTemplate;
+namespace XamlPaneMvvmTemplate;
 
 public partial class App : Application
 {

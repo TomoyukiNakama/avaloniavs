@@ -1,19 +1,21 @@
-# avaloniavs
+# XamlPane
 
-An unofficial XAML previewer and editing toolkit for [Avalonia UI](https://avaloniaui.net/) in **Visual Studio 2022 / 2026**
+An unofficial XAML previewer and editing toolkit for [Avalonia®](https://avaloniaui.net/) applications in **Visual Studio 2022 / 2026**
 and **Visual Studio Code**.
 
-The preview is drawn by avaloniavs' own preview host: it loads your application and renders the XAML offscreen with
+The preview is drawn by XamlPane's own preview host: it loads your application and renders the XAML offscreen with
 the application's own Avalonia version, so what you see is what Avalonia renders. It talks to the IDE over a named
 pipe; no TCP port is opened (see [docs/OWN-PREVIEWER.md](docs/OWN-PREVIEWER.md), in Japanese). The editing features
 live in editor-independent libraries; Visual Studio uses them directly and VS Code through a language server.
 
-> This project is not affiliated with or endorsed by AvaloniaUI OÜ. "Avalonia" is a trademark of its owner.
+> XamlPane is an independent project. It is not affiliated with, sponsored by or endorsed by AvaloniaUI OÜ.
+> Avalonia is a registered trademark of AvaloniaUI OÜ.
+>
 > It is an early version (0.x): expect rough edges.
 
 [日本語の説明](#日本語)
 
-![avaloniavs in Visual Studio 2026: XAML editor, live preview, Avalonia Toolbox and Outline](docs/images/overview.png)
+![XamlPane in Visual Studio 2026: XAML editor, live preview, toolbox and outline](docs/images/overview.png)
 
 ## Features
 
@@ -26,7 +28,7 @@ live in editor-independent libraries; Visual Studio uses them directly and VS Co
   (through `x:DataType`), resources, selectors; namespaces are added automatically. New event handlers are written
   into the code-behind.
 - **Quick info and go to definition**, with pictures for Grid cells, Margin/Padding/CornerRadius, path data and images.
-- **Diagnostics** (AVS001…AVS020) with quick fixes, and **refactorings**: extract shared properties into a style,
+- **Diagnostics** (XP001…XP020) with quick fixes, and **refactorings**: extract shared properties into a style,
   move a brush or DataTemplate to the resources, remove redundant values across a document.
 - Document outline, breadcrumbs, toolbox, style indicators, colour swatches, colour schemes for XAML.
 - Snippets, item templates (Window, UserControl, TemplatedControl, Styles, ResourceDictionary, converters) and
@@ -55,27 +57,23 @@ tested.**
 
 ## Install
 
-From the marketplaces:
+The extensions were removed from the Visual Studio Marketplace when the project was renamed (see
+[Trademarks](#trademarks)); they will be published again as **XamlPane**.
 
-- **Visual Studio**: [avaloniavs – XAML previewer for Avalonia](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs-vs)
-  (or search for "avaloniavs" in Extensions > Manage Extensions).
-- **VS Code**: [tomoyukinakama.avaloniavs](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs)
-  (or `code --install-extension tomoyukinakama.avaloniavs`).
+Until then, download the files from the [latest release](../../releases/latest): for Visual Studio, close it and
+double-click `XamlPane.Vsix.vsix`; for VS Code, run `Extensions: Install from VSIX…` and pick `xamlpane-vscode.vsix`.
 
-Or download the files from the [latest release](../../releases/latest): for Visual Studio, close it and
-double-click `AvaloniaVs.Vsix.vsix`; for VS Code, run `Extensions: Install from VSIX…` and pick `avaloniavs-vscode.vsix`.
-
-Then open an `.axaml` file of a built Avalonia application. In VS Code, run `Avalonia: Show Preview`
+Then open an `.axaml` file of a built Avalonia application. In VS Code, run `XamlPane: Show Preview`
 (the application is built automatically the first time).
 
 ## Build from source
 
     git clone --recurse-submodules <this repository>
 
-- Libraries, language server and tests: `dotnet build` / `dotnet test tests/AvaloniaVs.Previewer.Tests`
+- Libraries, language server and tests: `dotnet build` / `dotnet test tests/XamlPane.Previewer.Tests`
   (build `samples/SampleApp` first: the tests preview it).
-- Visual Studio extension: build `src/AvaloniaVs.Vsix` with Visual Studio's MSBuild
-  (`msbuild src\AvaloniaVs.Vsix\AvaloniaVs.Vsix.csproj /restore`); `scripts/deploy-exp.ps1` installs the result into
+- Visual Studio extension: build `src/XamlPane.Vsix` with Visual Studio's MSBuild
+  (`msbuild src\XamlPane.Vsix\XamlPane.Vsix.csproj /restore`); `scripts/deploy-exp.ps1` installs the result into
   the experimental instance.
 - VS Code extension: see [vscode/README.md](vscode/README.md).
 
@@ -83,31 +81,39 @@ Then open an `.axaml` file of a built Avalonia application. In VS Code, run `Ava
 
 | Path | Contents |
 |---|---|
-| `src/AvaloniaVs.Previewer` | Designer host process and protocol (netstandard2.0) |
-| `src/AvaloniaVs.LanguageService` | Completion, diagnostics, refactorings, design edits (netstandard2.0) |
-| `src/AvaloniaVs.PreviewHost` | Own preview host: loads the app, renders the XAML, input and hit testing (named pipe) |
-| `src/AvaloniaVs.PreviewHost.Avalonia11`, `.X86` | The same host built for Avalonia 11 (.NET, .NET Framework, .NET Framework x86) |
+| `src/XamlPane.Previewer` | Designer host process and protocol (netstandard2.0) |
+| `src/XamlPane.LanguageService` | Completion, diagnostics, refactorings, design edits (netstandard2.0) |
+| `src/XamlPane.PreviewHost` | Own preview host: loads the app, renders the XAML, input and hit testing (named pipe) |
+| `src/XamlPane.PreviewHost.V11`, `.X86` | The same host built for Avalonia 11 (.NET, .NET Framework, .NET Framework x86) |
 | `samples/SampleApp11` | An Avalonia 11 app for .NET and .NET Framework (tests) |
-| `src/AvaloniaVs.Server` | Language server (LSP over stdio) with the preview protocol |
-| `src/AvaloniaVs.Vsix` | Visual Studio extension |
+| `src/XamlPane.Server` | Language server (LSP over stdio) with the preview protocol |
+| `src/XamlPane.Vsix` | Visual Studio extension |
 | `vscode` | VS Code extension |
 | `templates` | `dotnet new` project templates |
 | `docs/ENTERPRISE.md` | Notes for locked-down machines (Japanese) |
 
 ## License
 
-MIT, see [LICENSE.md](LICENSE.md). Parts are ported from AvaloniaRider (MIT), see
+MIT, see [LICENSE.md](LICENSE.md). Parts are ported from the AvaloniaRider project (MIT), see
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Trademarks
+
+Avalonia is a registered trademark of AvaloniaUI OÜ. All other trademarks are the property of their respective
+owners.
+
+XamlPane is an independent project and is not affiliated with, sponsored by or endorsed by AvaloniaUI OÜ. The name
+"Avalonia" is used here only to describe the applications this tool works with. Until December 2026 the project was
+published under a name that contained that mark; it was renamed to follow the
+[Avalonia trademark guidelines](https://avaloniaui.net/legal/trademark).
 
 ## 日本語
 
-Avalonia UI 向けの非公式な XAML プレビューアー兼編集支援ツールです。Visual Studio 2022 / 2026 と Visual Studio Code で
-使えます。プレビューは avaloniavs 独自のプレビューホストが、アプリ自身の Avalonia で描画します（TCP は使わず名前付きパイプで通信）。
+Avalonia® アプリケーション向けの非公式な XAML プレビューアー兼編集支援ツールです。Visual Studio 2022 / 2026 と Visual Studio Code で
+使えます。プレビューは XamlPane 独自のプレビューホストが、アプリ自身の Avalonia で描画します（TCP は使わず名前付きパイプで通信）。
 
-- **インストール**: 拡張機能の画面で「avaloniavs」を検索するか、Marketplace の
-  [Visual Studio 版](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs-vs) /
-  [VS Code 版](https://marketplace.visualstudio.com/items?itemName=tomoyukinakama.avaloniavs) から入れます。
-  [リリース](../../releases/latest)の `.vsix` ファイルからも入れられます。
+- **インストール**: 改名に伴い Marketplace からはいったん取り下げています（XamlPane として再公開予定）。それまでは
+  [リリース](../../releases/latest)の `.vsix` ファイルから入れられます。
 - **必要なもの**: .NET SDK 8 以降、ビルドできる Avalonia アプリ（Avalonia 12、または .NET / .NET Framework の Avalonia 11。Ctrl+クリックは 11.1 以降。Avalonia 12.2 と 11.3 で確認）。
 - **確認している環境**: Windows。言語サーバーと VS Code 拡張は Linux でも確認しています。macOS は未確認です。
 - **主な機能**: ライブプレビュー、プレビューと XAML の相互移動（Ctrl+クリック）、プレビュー上での配置・移動・
@@ -116,4 +122,6 @@ Avalonia UI 向けの非公式な XAML プレビューアー兼編集支援ツ�
 - 画面の例は上の [Screenshots](#screenshots) を参照してください（Visual Studio 2026）。
 - 管理された PC（AppLocker など）で使う場合は [docs/ENTERPRISE.md](docs/ENTERPRISE.md) を参照してください。
 
-AvaloniaUI OÜ とは関係のない非公式のプロジェクトです。初期版（0.x）のため、不具合があり得ます。
+AvaloniaUI OÜ とは関係のない非公式のプロジェクトで、同社の後援・承認を受けたものではありません。
+Avalonia は AvaloniaUI OÜ の登録商標です。2026 年 12 月に、商標ガイドラインに従って現在の名前に改名しました。
+初期版（0.x）のため、不具合があり得ます。

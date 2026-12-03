@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CodeSnippets xmlns="http://schemas.microsoft.com/VisualStudio/2005/CodeSnippet">
+  <CodeSnippet Format="1.0.0">
+    <Header>
+      <Title>Style</Title>
+      <Shortcut>style</Shortcut>
+      <Description>A style with a selector and one setter.</Description>
+      <Author>xamlpane</Author>
+      <SnippetTypes>
+        <SnippetType>Expansion</SnippetType>
+      </SnippetTypes>
+    </Header>
+    <Snippet>
+      <Declarations>
+        <Literal>
+          <ID>selector</ID>
+          <ToolTip>Selector</ToolTip>
+          <Default>Button</Default>
+        </Literal>
+        <Literal>
+          <ID>property</ID>
+          <ToolTip>Property name</ToolTip>
+          <Default>Property</Default>
+        </Literal>
+        <Literal>
+          <ID>value</ID>
+          <ToolTip>Value</ToolTip>
+          <Default>Value</Default>
+        </Literal>
+      </Declarations>
+      <Code Language="XML"><![CDATA[<Style Selector="$selector$">
+  <Setter Property="$property$" Value="$value$" />$end$
+</Style>]]></Code>
+    </Snippet>
+  </CodeSnippet>
+</CodeSnippets>

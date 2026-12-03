@@ -4,11 +4,11 @@ import { LanguageClient } from 'vscode-languageclient/node';
 export interface ToolboxItem { name: string; fullName: string; category: string }
 
 /** What a dragged toolbox item carries: the full name of the control's type. */
-export const controlMimeType = 'application/vnd.avaloniavs.control';
+export const controlMimeType = 'application/vnd.xamlpane.control';
 type Node = { category: string; items: ToolboxItem[] } | ToolboxItem;
 
 /**
- * The "Avalonia Toolbox" view: the controls the application can use (its own and those of its packages), by
+ * The "XamlPane Toolbox" view: the controls the application can use (its own and those of its packages), by
  * category. Clicking one inserts it at the caret of the XAML editor.
  */
 export class Toolbox implements vscode.TreeDataProvider<Node> {
@@ -21,7 +21,7 @@ export class Toolbox implements vscode.TreeDataProvider<Node> {
     static register(context: vscode.ExtensionContext, withClient: () => Promise<LanguageClient | undefined>): Toolbox {
         const toolbox = new Toolbox(withClient);
         // Items can be dragged into the XAML editor (see the drop provider in extension.ts).
-        const view = vscode.window.createTreeView('avaloniavs.toolbox', {
+        const view = vscode.window.createTreeView('xamlpane.toolbox', {
             treeDataProvider: toolbox,
             dragAndDropController: {
                 dragMimeTypes: [controlMimeType, 'text/plain'],
@@ -37,7 +37,7 @@ export class Toolbox implements vscode.TreeDataProvider<Node> {
         });
         const track = (editor: vscode.TextEditor | undefined): void => {
             if (editor?.document.languageId === 'axaml') {
-                void vscode.commands.executeCommand('setContext', 'avaloniavs.hasXaml', true);
+                void vscode.commands.executeCommand('setContext', 'xamlpane.hasXaml', true);
                 toolbox.setDocument(editor.document.uri.toString());
             }
         };
@@ -47,7 +47,7 @@ export class Toolbox implements vscode.TreeDataProvider<Node> {
             vscode.window.onDidChangeActiveTextEditor(track),
             // The controls of the application itself appear after it has been built.
             vscode.workspace.onDidSaveTextDocument(d => { if (d.languageId === 'csharp') { toolbox.refresh(); } }),
-            vscode.commands.registerCommand('avaloniavs.refreshToolbox', () => toolbox.refresh()),
+            vscode.commands.registerCommand('xamlpane.refreshToolbox', () => toolbox.refresh()),
         );
         return toolbox;
     }
@@ -73,7 +73,7 @@ export class Toolbox implements vscode.TreeDataProvider<Node> {
         if (!client || !this.uri) {
             return [];
         }
-        const items = await client.sendRequest<ToolboxItem[]>('avalonia/toolbox', { uri: this.uri }) ?? [];
+        const items = await client.sendRequest<ToolboxItem[]>('xamlpane/toolbox', { uri: this.uri }) ?? [];
         const byCategory = new Map<string, ToolboxItem[]>();
         for (const item of items) {
             byCategory.set(item.category, [...(byCategory.get(item.category) ?? []), item]);
@@ -103,7 +103,7 @@ export class Toolbox implements vscode.TreeDataProvider<Node> {
         item.tooltip = `${element.fullName}\nClick to insert at the caret, drag into the editor, or use "Place in Preview"`;
         item.contextValue = 'control';
         item.iconPath = new vscode.ThemeIcon('symbol-class');
-        item.command = { command: 'avaloniavs.insertControl', title: 'Insert', arguments: [element.fullName] };
+        item.command = { command: 'xamlpane.insertControl', title: 'Insert', arguments: [element.fullName] };
         return item;
     }
 }

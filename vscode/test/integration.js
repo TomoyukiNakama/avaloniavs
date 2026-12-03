@@ -1,13 +1,13 @@
 // Integration test run inside a real VS Code (Extension Development Host) against samples/SampleApp:
 //   code --extensionDevelopmentPath=vscode --extensionTestsPath=vscode/test/integration.js samples/SampleApp
-// Results go to the file named by AVALONIAVS_TEST_OUT (JSON lines). With AVALONIAVS_TEST_HOLD=<file> the window
+// Results go to the file named by XAMLPANE_TEST_OUT (JSON lines). With XAMLPANE_TEST_HOLD=<file> the window
 // stays open, with the preview shown, until that file exists (for manual / screenshot checks of the preview);
 // meanwhile a file <hold>.xaml replaces the (unsaved) document text and <hold>.cmd.json runs a command or changes a setting.
 const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 
-const out = process.env.AVALONIAVS_TEST_OUT;
+const out = process.env.XAMLPANE_TEST_OUT;
 const results = [];
 function record(name, ok, detail) {
     results.push({ name, ok, detail });
@@ -45,13 +45,13 @@ async function revertAll() {
 
 exports.run = async function () {
     const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
-    // AVALONIAVS_TEST_PREVIEW=<file relative to the folder>: no steps, only that file's preview held open
+    // XAMLPANE_TEST_PREVIEW=<file relative to the folder>: no steps, only that file's preview held open
     // (for looking at other workspaces; the commands of the hold phase work).
-    const only = process.env.AVALONIAVS_TEST_PREVIEW;
+    const only = process.env.XAMLPANE_TEST_PREVIEW;
     if (only) {
         await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(path.join(root, only)), vscode.ViewColumn.One);
-        await vscode.commands.executeCommand('avaloniavs.showPreview');
-        const flag = process.env.AVALONIAVS_TEST_HOLD;
+        await vscode.commands.executeCommand('xamlpane.showPreview');
+        const flag = process.env.XAMLPANE_TEST_HOLD;
         while (flag && !fs.existsSync(flag)) {
             if (fs.existsSync(flag + '.cmd.json')) {
                 const request = JSON.parse(fs.readFileSync(flag + '.cmd.json', 'utf8'));
@@ -120,7 +120,7 @@ exports.run = async function () {
         const at = find(document, 'Text="{Binding Title}"');
         await editor.edit(b => b.insert(at, ' Foregroud="Red"'));
         const diagnostics = await until('diagnostics', () => {
-            const d = vscode.languages.getDiagnostics(uri).filter(x => x.code === 'AVS002');
+            const d = vscode.languages.getDiagnostics(uri).filter(x => x.code === 'XP002');
             return d.length ? d : null;
         });
         const actions = await vscode.commands.executeCommand('vscode.executeCodeActionProvider', uri, diagnostics[0].range);
@@ -183,7 +183,7 @@ exports.run = async function () {
         const caret = find(document, '', '<Button x:Name="OkButton"');
         e.selection = new vscode.Selection(caret, caret);
         const before = document.getText();
-        const command = vscode.commands.executeCommand('avaloniavs.insertControl');
+        const command = vscode.commands.executeCommand('xamlpane.insertControl');
         await sleep(3000);
         await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
         await command;
@@ -213,7 +213,7 @@ exports.run = async function () {
         if (!title) throw new Error('no hint on the title: lines ' + hints.map(h => h.position.line + 1).join(','));
         const part = title.label[0];
         if (part.value !== 'S' || !part.tooltip.value.includes('TextBlock.title')) throw new Error(JSON.stringify(part));
-        const settings = vscode.workspace.getConfiguration('avaloniavs');
+        const settings = vscode.workspace.getConfiguration('xamlpane');
         await settings.update('styleIndicators.enabled', false, vscode.ConfigurationTarget.Global);
         try {
             await until('hints switched off', async () => (await vscode.commands.executeCommand('vscode.executeInlayHintProvider', uri, all)).length === 0, 10);
@@ -225,7 +225,7 @@ exports.run = async function () {
     });
 
     await step('diagnostics setting', async () => {
-        const settings = vscode.workspace.getConfiguration('avaloniavs');
+        const settings = vscode.workspace.getConfiguration('xamlpane');
         await settings.update('diagnostics.enabled', false, vscode.ConfigurationTarget.Global);
         try {
             editor = await ed();
@@ -236,13 +236,13 @@ exports.run = async function () {
         } finally {
             await settings.update('diagnostics.enabled', undefined, vscode.ConfigurationTarget.Global);
         }
-        await until('diagnostics after enabling', () => vscode.languages.getDiagnostics(uri).some(d => d.code === 'AVS002'), 10);
-        return 'off: 0 problems; on again: AVS002';
+        await until('diagnostics after enabling', () => vscode.languages.getDiagnostics(uri).some(d => d.code === 'XP002'), 10);
+        return 'off: 0 problems; on again: XP002';
     });
     await revertAll();
 
     await step('toolbox view + insert by click', async () => {
-        const api = vscode.extensions.all.find(e => e.packageJSON.name === 'avaloniavs').exports;
+        const api = vscode.extensions.all.find(e => e.packageJSON.name === 'xamlpane').exports;
         editor = await ed();
         const items = await api.toolbox.load();
         const categories = [...new Set(items.map(i => i.category))];
@@ -251,7 +251,7 @@ exports.run = async function () {
         const caret = find(document, '', '<Button x:Name="OkButton"');
         editor.selection = new vscode.Selection(caret, caret);
         // What a click on a toolbox item runs.
-        await vscode.commands.executeCommand('avaloniavs.insertControl', 'Avalonia.Controls.Slider');
+        await vscode.commands.executeCommand('xamlpane.insertControl', 'Avalonia.Controls.Slider');
         if (!document.getText().includes('<Slider />')) throw new Error('Slider not inserted');
         return `${items.length} controls in ${categories.length} categories (${categories.slice(0, 6).join(', ')}…); Badge in "${badge.category}"; inserted <Slider />`;
     });
@@ -266,7 +266,7 @@ exports.run = async function () {
         const snippet = list.items.find(i => (i.label.label || i.label) === 'coldefs' && i.kind === vscode.CompletionItemKind.Snippet);
         if (!snippet) throw new Error('coldefs not offered');
         editor.selection = new vscode.Selection(position, position);
-        await vscode.commands.executeCommand('editor.action.insertSnippet', { name: 'Avalonia column definitions' });
+        await vscode.commands.executeCommand('editor.action.insertSnippet', { name: 'Column definitions' });
         if (!document.getText().includes('<ColumnDefinition Width="Auto" />')) throw new Error('snippet not expanded');
         await revertAll();
         const code = await vscode.workspace.openTextDocument(path.join(root, 'Views', 'DemoView.axaml.cs'));
@@ -281,8 +281,8 @@ exports.run = async function () {
         const views = vscode.Uri.file(path.join(root, 'Views'));
         const created = [];
         try {
-            created.push(...await vscode.commands.executeCommand('avaloniavs.newItem', views, { template: 'AvaloniaUserControl', name: 'ItTestView' }));
-            created.push(...await vscode.commands.executeCommand('avaloniavs.newItem', views, { template: 'AvaloniaTemplatedControl', name: 'ItTestControl' }));
+            created.push(...await vscode.commands.executeCommand('xamlpane.newItem', views, { template: 'UserControl', name: 'ItTestView' }));
+            created.push(...await vscode.commands.executeCommand('xamlpane.newItem', views, { template: 'TemplatedControl', name: 'ItTestControl' }));
             const xaml = fs.readFileSync(path.join(root, 'Views', 'ItTestView.axaml'), 'utf8');
             const cs = fs.readFileSync(path.join(root, 'Views', 'ItTestView.axaml.cs'), 'utf8');
             if (!xaml.includes('x:Class="SampleApp.Views.ItTestView"')) throw new Error(xaml);
@@ -307,8 +307,8 @@ exports.run = async function () {
             b.insert(find(document, '<TextBlock Classes="title"'), ' Grid.Row="0" IsVisible="True"');
             b.insert(find(document, '<StackPanel Grid.Row="1" Orientation="Horizontal"'), ' IsEnabled="True"');
         });
-        const diagnostics = await until('AVS020', () => {
-            const d = vscode.languages.getDiagnostics(uri).filter(x => x.code === 'AVS020');
+        const diagnostics = await until('XP020', () => {
+            const d = vscode.languages.getDiagnostics(uri).filter(x => x.code === 'XP020');
             return d.length === 3 ? d : null;
         });
         if (!diagnostics.every(d => d.severity === vscode.DiagnosticSeverity.Information)) throw new Error('severity');
@@ -334,7 +334,7 @@ exports.run = async function () {
             if (!counts[type]) throw new Error('no ' + type + ' tokens: ' + JSON.stringify(counts));
         }
         const rules = () => (vscode.workspace.getConfiguration('editor').inspect('semanticTokenColorCustomizations').globalValue || {}).rules || {};
-        const settings = vscode.workspace.getConfiguration('avaloniavs');
+        const settings = vscode.workspace.getConfiguration('xamlpane');
         const before = JSON.stringify(rules());
         await settings.update('colorScheme', 'classic', vscode.ConfigurationTarget.Global);
         let applied;
@@ -402,7 +402,7 @@ exports.run = async function () {
             b.insert(find(document, '<Button x:Name="OkButton" Content="OK"'), ' Content="again"');
         });
         const found = await until('diagnostics', () => {
-            const d = vscode.languages.getDiagnostics(uri).filter(x => ['AVS011', 'AVS014', 'AVS015'].includes(x.code));
+            const d = vscode.languages.getDiagnostics(uri).filter(x => ['XP011', 'XP014', 'XP015'].includes(x.code));
             return d.length === 3 ? d : null;
         });
         return found.map(d => `${d.code}: ${d.message}`).join(' / ');
@@ -414,14 +414,14 @@ exports.run = async function () {
         return 'unchanged';
     });
 
-    const hold = process.env.AVALONIAVS_TEST_HOLD;
+    const hold = process.env.XAMLPANE_TEST_HOLD;
     if (hold) {
         await vscode.window.showTextDocument(document, vscode.ViewColumn.One);
-        await vscode.commands.executeCommand('avaloniavs.showPreview');
+        await vscode.commands.executeCommand('xamlpane.showPreview');
         await step('place a control onto the preview', async () => {
             // (40, 30) is the title TextBlock, a child of the Grid: the Slider goes into the Grid, right after it.
             const message = await until('placement', async () => {
-                const m = await vscode.commands.executeCommand('avaloniavs.placeControl', { fullName: 'Avalonia.Controls.Slider', name: 'Slider' }, { x: 40, y: 30 });
+                const m = await vscode.commands.executeCommand('xamlpane.placeControl', { fullName: 'Avalonia.Controls.Slider', name: 'Slider' }, { x: 40, y: 30 });
                 return m && m.includes('added') ? m : null;
             }, 60);
             const line = document.getText().split('\n').findIndex(l => l.includes('<Slider />'));
@@ -434,7 +434,7 @@ exports.run = async function () {
         await step('move and resize elements in the preview', async () => {
             // Each action: what a drag in the preview sends, retried while the preview is still catching up.
             const design = async args => until('design ' + args.action, async () => {
-                const m = await vscode.commands.executeCommand('avaloniavs.previewDesign', args);
+                const m = await vscode.commands.executeCommand('xamlpane.previewDesign', args);
                 return m && !/still updating|not running|No element/.test(m) ? m : null;
             }, 60);
             const line = marker => document.getText().split('\n').find(l => l.includes(marker)) || '';
@@ -471,7 +471,7 @@ exports.run = async function () {
             if (fs.existsSync(hold + '.cmd.json')) {
                 const request = JSON.parse(fs.readFileSync(hold + '.cmd.json', 'utf8'));
                 fs.unlinkSync(hold + '.cmd.json');
-                if (request.setting) await vscode.workspace.getConfiguration('avaloniavs').update(request.setting, request.value, vscode.ConfigurationTarget.Global);
+                if (request.setting) await vscode.workspace.getConfiguration('xamlpane').update(request.setting, request.value, vscode.ConfigurationTarget.Global);
                 else await vscode.commands.executeCommand(request.command, ...(request.args || []));
             }
             await sleep(500);

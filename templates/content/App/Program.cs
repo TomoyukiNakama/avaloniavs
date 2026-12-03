@@ -1,7 +1,7 @@
 using System;
 using Avalonia;
 
-namespace AvaloniaAppTemplate;
+namespace XamlPaneAppTemplate;
 
 internal static class Program
 {

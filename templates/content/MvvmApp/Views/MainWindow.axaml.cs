@@ -1,6 +1,6 @@
 using Avalonia.Controls;
 
-namespace AvaloniaMvvmTemplate.Views;
+namespace XamlPaneMvvmTemplate.Views;
 
 public partial class MainWindow : Window
 {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
+  <TemplateData>
+    <Name>XamlPane Resource Dictionary</Name>
+    <Description>An Avalonia ResourceDictionary (.axaml).</Description>
+    <Icon>Icon.png</Icon>
+    <ProjectType>CSharp</ProjectType>
+    <DefaultName>Resources1.axaml</DefaultName>
+    <SortOrder>40</SortOrder>
+    <ShowByDefault>true</ShowByDefault>
+  </TemplateData>
+  <TemplateContent>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$fileinputname$.axaml">ResourceDictionary.axaml</ProjectItem>
+  </TemplateContent>
+</VSTemplate>

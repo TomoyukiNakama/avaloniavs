@@ -1,17 +1,17 @@
 {
   "$schema": "http://json.schemastore.org/template",
-  "author": "avaloniavs",
+  "author": "xamlpane",
   "classifications": [
     "Desktop",
-    "Avalonia",
+    "XamlPane",
     "MVVM"
   ],
-  "identity": "AvaloniaVs.Templates.MvvmApp",
-  "groupIdentity": "AvaloniaVs.Templates.MvvmApp",
-  "name": "Avalonia MVVM App",
-  "shortName": "avaloniavs-mvvm",
+  "identity": "XamlPane.Templates.MvvmApp",
+  "groupIdentity": "XamlPane.Templates.MvvmApp",
+  "name": "XamlPane MVVM App",
+  "shortName": "xamlpane-mvvm",
   "description": "A desktop application built with Avalonia using the MVVM pattern (CommunityToolkit.Mvvm, compiled bindings).",
-  "sourceName": "AvaloniaMvvmTemplate",
+  "sourceName": "XamlPaneMvvmTemplate",
   "preferNameDirectory": true,
   "tags": {
     "language": "C#",
@@ -19,7 +19,7 @@
   },
   "primaryOutputs": [
     {
-      "path": "AvaloniaMvvmTemplate.csproj"
+      "path": "XamlPaneMvvmTemplate.csproj"
     }
   ]
 }

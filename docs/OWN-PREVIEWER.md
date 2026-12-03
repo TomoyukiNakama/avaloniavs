@@ -1,6 +1,6 @@
 # 自前プレビュー（TCP を使わない描画パイプライン）設計メモ
 
-2026-11-28 作成。TCP 経由の designer host プレビューをやめ、avaloniavs 独自のプレビュー機構に置き換えるための検討結果。
+2026-11-28 作成。TCP 経由の designer host プレビューをやめ、xamlpane 独自のプレビュー機構に置き換えるための検討結果。
 
 ## 現状（置き換え前）
 
@@ -31,7 +31,7 @@ C を選んだ理由: 見た目の正しさは「アプリと同じ Avalonia で
 ## 採用方式（C）の構成
 
 ```
-VS / LSP サーバー ──名前付きパイプ（avaloniavs 独自プロトコル）── AvaloniaVs.PreviewHost.dll（自前・net8.0）
+VS / LSP サーバー ──名前付きパイプ（xamlpane 独自プロトコル）── XamlPane.PreviewHost.dll（自前・net8.0）
                                                                    ├ アプリの BuildAvaloniaApp() で AppBuilder を作る
                                                                    ├ 窓システムだけ Avalonia.Headless に差し替え（画面に出ない）
                                                                    ├ XAML コンパイラ: HostApp.dll を「ライブラリとして」読み、
@@ -41,7 +41,7 @@ VS / LSP サーバー ──名前付きパイプ（avaloniavs 独自プロト�
                                                                    └ 当たり判定・要素の位置: 同一プロセス内で直接（hook 不要）
 ```
 
-- 起動: `dotnet exec --runtimeconfig <app>.runtimeconfig.json --depsfile <app>.deps.json AvaloniaVs.PreviewHost.dll --pipe <名前> ...`
+- 起動: `dotnet exec --runtimeconfig <app>.runtimeconfig.json --depsfile <app>.deps.json XamlPane.PreviewHost.dll --pipe <名前> ...`
   アプリの deps.json で起動するので Avalonia 本体はアプリのバージョンが使われる。
 - ホストは Avalonia 12.0.0 の参照でコンパイル（実行時はアプリの 12.x にバインドされる）。`[PrivateApi]`
   （`Design.CreatePreviewWithControl` など）や internal（`Design.IsDesignMode` の setter、`AppBuilder.Configure(Type)`）はリフレクション。
@@ -57,14 +57,14 @@ VS / LSP サーバー ──名前付きパイプ（avaloniavs 独自プロト�
 
 ## 実装結果（2026-11-28）
 
-- `src/AvaloniaVs.PreviewHost`（新規）: `Program`（引数・アセンブリ解決・デバッガ待ち）、`HeadlessProvisioner`、
+- `src/XamlPane.PreviewHost`（新規）: `Program`（引数・アセンブリ解決・デバッガ待ち）、`HeadlessProvisioner`、
   `PreviewEngine`（起動・XAML 読み込み・`RenderTargetBitmap` 描画・入力）、`HitTester`、`HostMain`（パイプ処理と描画ループ）。
   `--render x.axaml --out x.png` で単体でも PNG を出力できる（診断用）。
 - 描画ループ: 変化があれば 16 ms 間隔、画素が変わらない間は最大 500 ms まで間隔を伸ばす。前回と同じ画素なら送らない。
   FPS 制限はホスト側で適用（`FrameRate` メッセージ）。ACK は廃止。
 - IDE 側: `HostWire.cs`（両側で共有するプロトコル）、`PreviewerSession` を名前付きパイプ版に置き換え。
-- 削除: `AvaloniaVs.DesignerHook`（startup hook）、`ElementInspector`、tcp-bson（`Bson.cs`, `MessageStream.cs`）、
-  HTML 方式（VS のオプション・「Open in browser」、LSP の `method: "html"`、VS Code の `avaloniavs.preview.method`）、
+- 削除: `XamlPane.DesignerHook`（startup hook）、`ElementInspector`、tcp-bson（`Bson.cs`, `MessageStream.cs`）、
+  HTML 方式（VS のオプション・「Open in browser」、LSP の `method: "html"`、VS Code の `xamlpane.preview.method`）、
   「Ctrl+Click helper」オプション（VS / VS Code の `designerHook`）。
 - テスト 127 件すべて合格（実ホストを起動する統合テストを含む。全体 2分12秒 → 41秒）。
 
@@ -83,15 +83,15 @@ VS / LSP サーバー ──名前付きパイプ（avaloniavs 独自プロト�
 
 ## Avalonia 11 / .NET Framework 対応（2026-11-29）
 
-同じソースを `AVALONIA11` 付きで Avalonia 11.0.0 の参照に対してもビルドする（`src/AvaloniaVs.PreviewHost.Avalonia11`、
+同じソースを `HOST_V11` 付きで Avalonia 11.0.0 の参照に対してもビルドする（`src/XamlPane.PreviewHost.V11`、
 x86 用に `.X86`）。11 と 12 の差はリフレクションで吸収（`Design.CreatePreviewWithControl` が無い 11 は同等処理を自前で、
 `CreateSourceInfo`/`XamlSourceInfo`、Headless の `SetRenderScaling` と `KeyPress` の引数違い）。
 
 | アプリ | ホスト | 起動 |
 |---|---|---|
-| Avalonia 12（.NET） | `PreviewHost\AvaloniaVs.PreviewHost.dll` | `dotnet exec`（アプリの runtimeconfig/deps.json） |
-| Avalonia 11（.NET） | `PreviewHost\a11-netcore\AvaloniaVs.PreviewHost.Avalonia11.dll` | 同上 |
-| Avalonia 11（.NET Framework） | `PreviewHost\a11-netfx\AvaloniaVs.PreviewHost.Avalonia11.exe`（x86 専用アプリは `a11-netfx-x86`） | exe を直接起動 |
+| Avalonia 12（.NET） | `PreviewHost\XamlPane.PreviewHost.dll` | `dotnet exec`（アプリの runtimeconfig/deps.json） |
+| Avalonia 11（.NET） | `PreviewHost\v11-netcore\XamlPane.PreviewHost.V11.dll` | 同上 |
+| Avalonia 11（.NET Framework） | `PreviewHost\v11-netfx\XamlPane.PreviewHost.V11.exe`（x86 専用アプリは `v11-netfx-x86`） | exe を直接起動 |
 
 - 判定は出力フォルダの `Avalonia.Base.dll` の版と TFM（`PreviewerParameters.ResolvePreviewHost`）。
 - .NET Framework: アプリのフォルダを ApplicationBase、アプリの `.exe.config` を構成ファイルにした AppDomain を作り、

@@ -1,7 +1,7 @@
 {
-  "name": "avaloniavs",
-  "displayName": "avaloniavs – XAML previewer for Avalonia",
-  "description": "Unofficial live XAML previewer and editing tools for Avalonia UI: preview rendered by your application, Ctrl+Click to the markup, move and resize in the preview, completion, diagnostics, refactorings. Not affiliated with AvaloniaUI.",
+  "name": "xamlpane",
+  "displayName": "XamlPane",
+  "description": "Unofficial live XAML previewer and editing tools for Avalonia® apps: preview rendered by your application, Ctrl+Click to the markup, move and resize in the preview, completion, diagnostics, refactorings. Not affiliated with AvaloniaUI OÜ. Avalonia is a registered trademark of AvaloniaUI OÜ.",
   "version": "0.2.3",
   "publisher": "tomoyukinakama",
   "icon": "images/icon.png",
@@ -9,11 +9,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/TomoyukiNakama/avaloniavs.git"
+    "url": "https://github.com/TomoyukiNakama/xamlpane.git"
   },
-  "homepage": "https://github.com/TomoyukiNakama/avaloniavs",
+  "homepage": "https://github.com/TomoyukiNakama/xamlpane",
   "bugs": {
-    "url": "https://github.com/TomoyukiNakama/avaloniavs/issues"
+    "url": "https://github.com/TomoyukiNakama/xamlpane/issues"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -25,7 +25,6 @@
     "Other"
   ],
   "keywords": [
-    "avalonia",
     "axaml",
     "xaml",
     "previewer",
@@ -38,7 +37,7 @@
       {
         "id": "axaml",
         "aliases": [
-          "Avalonia XAML",
+          "AXAML",
           "axaml"
         ],
         "extensions": [
@@ -57,112 +56,112 @@
     ],
     "commands": [
       {
-        "command": "avaloniavs.showPreview",
+        "command": "xamlpane.showPreview",
         "title": "Show Preview",
-        "category": "Avalonia",
+        "category": "XamlPane",
         "icon": "$(open-preview)"
       },
       {
-        "command": "avaloniavs.restartPreview",
+        "command": "xamlpane.restartPreview",
         "title": "Restart Preview",
-        "category": "Avalonia"
+        "category": "XamlPane"
       },
       {
-        "command": "avaloniavs.insertControl",
+        "command": "xamlpane.insertControl",
         "title": "Insert Control…",
-        "category": "Avalonia"
+        "category": "XamlPane"
       },
       {
-        "command": "avaloniavs.showLog",
+        "command": "xamlpane.showLog",
         "title": "Show Log",
-        "category": "Avalonia"
+        "category": "XamlPane"
       },
       {
-        "command": "avaloniavs.newItem",
+        "command": "xamlpane.newItem",
         "title": "New Item…",
-        "category": "Avalonia"
+        "category": "XamlPane"
       },
       {
-        "command": "avaloniavs.refreshToolbox",
+        "command": "xamlpane.refreshToolbox",
         "title": "Refresh Toolbox",
-        "category": "Avalonia",
+        "category": "XamlPane",
         "icon": "$(refresh)"
       },
       {
-        "command": "avaloniavs.selectColorScheme",
+        "command": "xamlpane.selectColorScheme",
         "title": "Select Color Scheme…",
-        "category": "Avalonia"
+        "category": "XamlPane"
       },
       {
-        "command": "avaloniavs.placeControl",
+        "command": "xamlpane.placeControl",
         "title": "Place in Preview",
-        "category": "Avalonia",
+        "category": "XamlPane",
         "icon": "$(target)"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "avaloniavs.showPreview",
+          "command": "xamlpane.showPreview",
           "when": "editorLangId == axaml",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
-          "command": "avaloniavs.showPreview",
+          "command": "xamlpane.showPreview",
           "when": "editorLangId == axaml"
         },
         {
-          "command": "avaloniavs.insertControl",
+          "command": "xamlpane.insertControl",
           "when": "editorLangId == axaml"
         },
         {
-          "command": "avaloniavs.placeControl",
+          "command": "xamlpane.placeControl",
           "when": "false"
         }
       ],
       "explorer/context": [
         {
-          "command": "avaloniavs.newItem",
+          "command": "xamlpane.newItem",
           "group": "navigation@9",
           "when": "explorerResourceIsFolder || resourceExtname == .axaml || resourceExtname == .cs || resourceExtname == .csproj"
         }
       ],
       "view/title": [
         {
-          "command": "avaloniavs.refreshToolbox",
-          "when": "view == avaloniavs.toolbox",
+          "command": "xamlpane.refreshToolbox",
+          "when": "view == xamlpane.toolbox",
           "group": "navigation"
         }
       ],
       "view/item/context": [
         {
-          "command": "avaloniavs.placeControl",
-          "when": "view == avaloniavs.toolbox && viewItem == control",
+          "command": "xamlpane.placeControl",
+          "when": "view == xamlpane.toolbox && viewItem == control",
           "group": "inline"
         },
         {
-          "command": "avaloniavs.placeControl",
-          "when": "view == avaloniavs.toolbox && viewItem == control",
+          "command": "xamlpane.placeControl",
+          "when": "view == xamlpane.toolbox && viewItem == control",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Avalonia XAML",
+      "title": "XamlPane",
       "properties": {
-        "avaloniavs.server.path": {
+        "xamlpane.server.path": {
           "type": "string",
           "default": "",
-          "description": "Path to AvaloniaVs.Server.dll. Empty: the server bundled with the extension."
+          "description": "Path to XamlPane.Server.dll. Empty: the server bundled with the extension."
         },
-        "avaloniavs.dotnet.path": {
+        "xamlpane.dotnet.path": {
           "type": "string",
           "default": "dotnet",
           "description": "The dotnet executable used to run the language server (.NET 8 or later)."
         },
-        "avaloniavs.preview.theme": {
+        "xamlpane.preview.theme": {
           "type": "string",
           "enum": [
             "None",
@@ -172,11 +171,11 @@
           "default": "None",
           "description": "Theme variant injected into previewed documents."
         },
-        "avaloniavs.colorScheme": {
+        "xamlpane.colorScheme": {
           "type": "string",
           "enum": [
             "editor",
-            "avalonia",
+            "detailed",
             "classic"
           ],
           "default": "editor",
@@ -187,17 +186,17 @@
           ],
           "description": "Colours of XAML documents. A scheme other than \"editor\" is written to editor.semanticTokenColorCustomizations (only the XAML entries) in the user settings."
         },
-        "avaloniavs.diagnostics.enabled": {
+        "xamlpane.diagnostics.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Report XAML problems (AVS001…) while typing."
+          "description": "Report XAML problems (XP001…) while typing."
         },
-        "avaloniavs.styleIndicators.enabled": {
+        "xamlpane.styleIndicators.enabled": {
           "type": "boolean",
           "default": true,
           "description": "Show an \"S\" after elements that styles of the document apply to (hover for the styles, Ctrl+Click to go to the first one)."
         },
-        "avaloniavs.preview.defaultZoom": {
+        "xamlpane.preview.defaultZoom": {
           "type": "string",
           "enum": [
             "fit",
@@ -213,38 +212,38 @@
           "default": "fit",
           "description": "Zoom of a new preview."
         },
-        "avaloniavs.preview.fpsLimit": {
+        "xamlpane.preview.fpsLimit": {
           "type": "integer",
           "minimum": 0,
           "default": 0,
           "description": "Maximum frames per second shown by the preview (0 = no limit)."
         },
-        "avaloniavs.preview.shadowCopy": {
+        "xamlpane.preview.shadowCopy": {
           "type": "boolean",
           "default": true,
           "description": "Run the previewer from a copy of the build output, so that it never locks a build."
         },
-        "avaloniavs.preview.autoBuild": {
+        "xamlpane.preview.autoBuild": {
           "type": "boolean",
           "default": true,
           "description": "Build the application when the preview needs it and it has not been built yet."
         },
-        "avaloniavs.preview.shadowCopyFolder": {
+        "xamlpane.preview.shadowCopyFolder": {
           "type": "string",
           "default": "",
-          "description": "Where the shadow copies are created (environment variables such as %LOCALAPPDATA% are expanded). Empty: <temp>/avaloniavs-previewer-shadow. Change it when a security policy forbids running code from the temp folder."
+          "description": "Where the shadow copies are created (environment variables such as %LOCALAPPDATA% are expanded). Empty: <temp>/xamlpane-previewer-shadow. Change it when a security policy forbids running code from the temp folder."
         },
-        "avaloniavs.preview.themeTags": {
+        "xamlpane.preview.themeTags": {
           "type": "string",
           "default": "Window,UserControl",
           "description": "Root elements the theme variant is injected into (comma separated)."
         },
-        "avaloniavs.preview.lightThemeStyle": {
+        "xamlpane.preview.lightThemeStyle": {
           "type": "string",
           "default": "",
           "description": "XAML injected for the Light theme variant. Empty: the default."
         },
-        "avaloniavs.preview.darkThemeStyle": {
+        "xamlpane.preview.darkThemeStyle": {
           "type": "string",
           "default": "",
           "description": "XAML injected for the Dark theme variant. Empty: the default."
@@ -275,9 +274,9 @@
     "views": {
       "explorer": [
         {
-          "id": "avaloniavs.toolbox",
-          "name": "Avalonia Toolbox",
-          "when": "avaloniavs.hasXaml",
+          "id": "xamlpane.toolbox",
+          "name": "XamlPane Toolbox",
+          "when": "xamlpane.hasXaml",
           "visibility": "collapsed"
         }
       ]
@@ -394,7 +393,7 @@
   "scripts": {
     "compile": "node scripts/assets.js && tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "server": "dotnet publish ../src/AvaloniaVs.Server/AvaloniaVs.Server.csproj -c Release -o ./server",
+    "server": "dotnet publish ../src/XamlPane.Server/XamlPane.Server.csproj -c Release -o ./server",
     "vscode:prepublish": "npm run server && npm run compile",
     "package": "vsce package",
     "assets": "node scripts/assets.js"

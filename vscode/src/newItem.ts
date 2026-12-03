@@ -48,10 +48,10 @@ export function loadTemplates(templatesDir: string): Template[] {
     return JSON.parse(fs.readFileSync(path.join(templatesDir, 'templates.json'), 'utf8')) as Template[];
 }
 
-/** "Avalonia: New Item…": Window, UserControl, TemplatedControl, Styles, ResourceDictionary, converters. */
+/** "XamlPane: New Item…": Window, UserControl, TemplatedControl, Styles, ResourceDictionary, converters. */
 export function registerNewItem(context: vscode.ExtensionContext): void {
     const templatesDir = context.asAbsolutePath('templates');
-    context.subscriptions.push(vscode.commands.registerCommand('avaloniavs.newItem', async (target?: vscode.Uri, options?: { template?: string; name?: string }) => {
+    context.subscriptions.push(vscode.commands.registerCommand('xamlpane.newItem', async (target?: vscode.Uri, options?: { template?: string; name?: string }) => {
         // From the explorer: the folder (or the folder of the file) that was right-clicked; otherwise next to the active file.
         let directory: string | undefined;
         const uri = target ?? vscode.window.activeTextEditor?.document.uri;
@@ -61,7 +61,7 @@ export function registerNewItem(context: vscode.ExtensionContext): void {
             directory = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
         }
         if (!directory) {
-            void vscode.window.showInformationMessage('Avalonia: open a folder to add an item to.');
+            void vscode.window.showInformationMessage('XamlPane: open a folder to add an item to.');
             return undefined;
         }
 
@@ -70,7 +70,7 @@ export function registerNewItem(context: vscode.ExtensionContext): void {
         if (!template) {
             const picked = await vscode.window.showQuickPick(
                 templates.map(t => ({ label: t.name, detail: t.description, template: t })),
-                { placeHolder: `New Avalonia item in ${path.basename(directory)}` });
+                { placeHolder: `New item in ${path.basename(directory)}` });
             template = picked?.template;
         }
         if (!template) {
@@ -99,7 +99,7 @@ export function registerNewItem(context: vscode.ExtensionContext): void {
             await vscode.window.showTextDocument(vscode.Uri.file(first));
             return created;
         } catch (e) {
-            void vscode.window.showErrorMessage(`Avalonia: ${(e as Error).message}`);
+            void vscode.window.showErrorMessage(`XamlPane: ${(e as Error).message}`);
             return undefined;
         }
     }));

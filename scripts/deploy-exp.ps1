@@ -21,7 +21,7 @@ param(
     [ValidateSet('17', '18')] [string] $VsVersion = '18',
     [switch] $Reset,
     [string] $RootSuffix = 'Exp',
-    [string] $Vsix = (Join-Path $PSScriptRoot '..\src\AvaloniaVs.Vsix\bin\Debug\net472\AvaloniaVs.Vsix.vsix')
+    [string] $Vsix = (Join-Path $PSScriptRoot '..\src\XamlPane.Vsix\bin\Debug\net472\XamlPane.Vsix.vsix')
 )
 $ErrorActionPreference = 'Stop'
 
@@ -45,8 +45,8 @@ if ($Reset) {
 
 $vsixPath = (Resolve-Path $Vsix).Path
 $install = Start-Process (Join-Path $ide 'VSIXInstaller.exe') -Wait -PassThru -ArgumentList @(
-    '/q', "/rootSuffix:$RootSuffix", "/instanceIds:$($instance.instanceId)", '/logFile:avaloniavs-deploy.log', "`"$vsixPath`"")
-if ($install.ExitCode -ne 0) { throw "VSIXInstaller failed ($($install.ExitCode)); see %TEMP%\avaloniavs-deploy.log" }
+    '/q', "/rootSuffix:$RootSuffix", "/instanceIds:$($instance.instanceId)", '/logFile:xamlpane-deploy.log', "`"$vsixPath`"")
+if ($install.ExitCode -ne 0) { throw "VSIXInstaller failed ($($install.ExitCode)); see %TEMP%\xamlpane-deploy.log" }
 Write-Host "Installed $vsixPath"
 
 $update = Start-Process (Join-Path $ide 'devenv.exe') -Wait -PassThru -ArgumentList @('/rootsuffix', $RootSuffix, '/updateconfiguration')

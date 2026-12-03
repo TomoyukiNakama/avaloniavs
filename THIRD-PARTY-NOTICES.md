@@ -5,9 +5,9 @@
 Parts of this project are ported from [AvaloniaRider](https://github.com/fornever/avaloniarider)
 (the Avalonia previewer plugin for JetBrains Rider), in particular:
 
-- the designer protocol message definitions and BSON framing (`src/AvaloniaVs.Previewer/Protocol`),
-- the previewer process/session logic, theme injection and shadow copy (`src/AvaloniaVs.Previewer`),
-- the item templates and code snippets (`src/AvaloniaVs.Vsix/Templates`), ported from its file and live templates.
+- the designer protocol message definitions and BSON framing (`src/XamlPane.Previewer/Protocol`),
+- the previewer process/session logic, theme injection and shadow copy (`src/XamlPane.Previewer`),
+- the item templates and code snippets (`src/XamlPane.Vsix/Templates`), ported from its file and live templates.
 
 AvaloniaRider is distributed under the following license:
 

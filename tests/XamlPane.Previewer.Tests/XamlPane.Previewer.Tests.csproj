@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\XamlPane.Previewer\XamlPane.Previewer.csproj" />
+    <ProjectReference Include="..\..\src\XamlPane.LanguageService\XamlPane.LanguageService.csproj" />
+    <!-- ServerTests start the server as a process: build it with the tests, so that they never run a stale one. -->
+    <ProjectReference Include="..\..\src\XamlPane.Server\XamlPane.Server.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <!-- xamlpane' own preview host (named pipe, no TCP): shipped in PreviewHost\ next to our assemblies, not referenced. -->
+    <ProjectReference Include="..\..\src\XamlPane.PreviewHost\XamlPane.PreviewHost.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <None Include="..\..\src\XamlPane.PreviewHost\bin\$(Configuration)\net8.0\XamlPane.PreviewHost.dll" Link="PreviewHost\XamlPane.PreviewHost.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="..\..\src\XamlPane.PreviewHost.V11\XamlPane.PreviewHost.V11.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <ProjectReference Include="..\..\src\XamlPane.PreviewHost.V11.X86\XamlPane.PreviewHost.V11.X86.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" Private="false" />
+    <None Include="..\..\src\XamlPane.PreviewHost.V11\bin\$(Configuration)\net8.0\XamlPane.PreviewHost.V11.dll" Link="PreviewHost\v11-netcore\XamlPane.PreviewHost.V11.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\src\XamlPane.PreviewHost.V11\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe" Link="PreviewHost\v11-netfx\XamlPane.PreviewHost.V11.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\src\XamlPane.PreviewHost.V11\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe.config" Link="PreviewHost\v11-netfx\XamlPane.PreviewHost.V11.exe.config" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\src\XamlPane.PreviewHost.V11.X86\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe" Link="PreviewHost\v11-netfx-x86\XamlPane.PreviewHost.V11.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\src\XamlPane.PreviewHost.V11.X86\bin\$(Configuration)\net472\XamlPane.PreviewHost.V11.exe.config" Link="PreviewHost\v11-netfx-x86\XamlPane.PreviewHost.V11.exe.config" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

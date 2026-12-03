@@ -34,20 +34,20 @@ export class PreviewPanel {
                 return;
             }
             hooked = true;
-            client.onNotification('avalonia/preview/frame', (p: FrameParams) => PreviewPanel.current?.onFrame(p));
-            client.onNotification('avalonia/preview/status', (p: StatusParams) => PreviewPanel.current?.onStatus(p));
+            client.onNotification('xamlpane/preview/frame', (p: FrameParams) => PreviewPanel.current?.onFrame(p));
+            client.onNotification('xamlpane/preview/status', (p: StatusParams) => PreviewPanel.current?.onStatus(p));
         };
 
         context.subscriptions.push(
-            vscode.commands.registerCommand('avaloniavs.showPreview', async () => {
+            vscode.commands.registerCommand('xamlpane.showPreview', async () => {
                 const editor = vscode.window.activeTextEditor;
                 if (!editor || editor.document.languageId !== 'axaml') {
-                    void vscode.window.showInformationMessage('Avalonia: open an .axaml file to preview it.');
+                    void vscode.window.showInformationMessage('XamlPane: open an .axaml file to preview it.');
                     return;
                 }
                 const client = await withClient();
                 if (!client) {
-                    void vscode.window.showErrorMessage('Avalonia: the language server is not running (see "Avalonia: Show Log").');
+                    void vscode.window.showErrorMessage('XamlPane: the language server is not running (see "XamlPane: Show Log").');
                     return;
                 }
                 ensureHooks(client);
@@ -57,15 +57,15 @@ export class PreviewPanel {
                     PreviewPanel.current = new PreviewPanel(client, editor.document);
                 }
             }),
-            vscode.commands.registerCommand('avaloniavs.restartPreview', () => PreviewPanel.current?.restart()),
+            vscode.commands.registerCommand('xamlpane.restartPreview', () => PreviewPanel.current?.restart()),
             // For tests and key bindings: pick the element at (x, y), then move it by (dx, dy) / drop it at (dropX, dropY),
             // or resize it to width / height. Returns what was done.
-            vscode.commands.registerCommand('avaloniavs.previewDesign', async (args: { action: 'move' | 'resize'; x: number; y: number } & Partial<DesignRequest>) => {
+            vscode.commands.registerCommand('xamlpane.previewDesign', async (args: { action: 'move' | 'resize'; x: number; y: number } & Partial<DesignRequest>) => {
                 const panel = PreviewPanel.current;
                 if (!panel || !args) {
                     return undefined;
                 }
-                const pick = await panel.client.sendRequest<PickResult | null>('avalonia/preview/pick', { uri: panel.uri, x: args.x, y: args.y });
+                const pick = await panel.client.sendRequest<PickResult | null>('xamlpane/preview/pick', { uri: panel.uri, x: args.x, y: args.y });
                 if (!pick || pick.error || pick.line === undefined) {
                     return pick?.error ?? 'No element found.';
                 }
@@ -74,19 +74,19 @@ export class PreviewPanel {
                 return panel.design(action, { ...rest, line: pick.line, character: pick.character ?? 0 });
             }),
             // "Place in Preview" on a toolbox item (or with {fullName, name}): the next click in the preview puts it there.
-            vscode.commands.registerCommand('avaloniavs.placeControl', (item?: { fullName: string; name: string }, at?: { x: number; y: number }) => {
+            vscode.commands.registerCommand('xamlpane.placeControl', (item?: { fullName: string; name: string }, at?: { x: number; y: number }) => {
                 if (!item?.fullName) {
                     return undefined;
                 }
                 if (!PreviewPanel.current) {
-                    void vscode.window.showInformationMessage('Avalonia: show the preview first (Avalonia: Show Preview).');
+                    void vscode.window.showInformationMessage('XamlPane: show the preview first (XamlPane: Show Preview).');
                     return undefined;
                 }
                 // With a position (tests, key bindings) it is placed right away.
                 return at ? PreviewPanel.current.place(item.fullName, at.x, at.y) : PreviewPanel.current.arm(item.fullName, item.name);
             }),
             // For tests and key bindings: the same as using the toolbar.
-            vscode.commands.registerCommand('avaloniavs.previewOptions', (options: object) => PreviewPanel.current?.panel.webview.postMessage({ type: 'set', ...options })),
+            vscode.commands.registerCommand('xamlpane.previewOptions', (options: object) => PreviewPanel.current?.panel.webview.postMessage({ type: 'set', ...options })),
         );
     }
 
@@ -104,9 +104,9 @@ export class PreviewPanel {
 
     private constructor(readonly client: LanguageClient, document: vscode.TextDocument) {
         this.document = document;
-        const config = vscode.workspace.getConfiguration('avaloniavs');
+        const config = vscode.workspace.getConfiguration('xamlpane');
         this.theme = config.get<string>('preview.theme') ?? 'None';
-        this.panel = vscode.window.createWebviewPanel('avaloniavs.preview', this.title(), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+        this.panel = vscode.window.createWebviewPanel('xamlpane.preview', this.title(), { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
             { enableScripts: true, retainContextWhenHidden: true });
         this.panel.webview.html = html(this.panel.webview, this.theme, config.get<string>('preview.defaultZoom') ?? 'fit');
         this.panel.webview.onDidReceiveMessage(m => void this.onMessage(m));
@@ -118,7 +118,7 @@ export class PreviewPanel {
         });
         this.panel.onDidDispose(() => {
             edits.dispose();
-            void this.client.sendRequest('avalonia/preview/stop', { uri: this.uri }).then(undefined, () => undefined);
+            void this.client.sendRequest('xamlpane/preview/stop', { uri: this.uri }).then(undefined, () => undefined);
             if (PreviewPanel.current === this) {
                 PreviewPanel.current = undefined;
             }
@@ -140,7 +140,7 @@ export class PreviewPanel {
     /** Shows the panel, switching it to another document when needed. */
     show(document: vscode.TextDocument): void {
         if (document.uri.toString() !== this.uri) {
-            void this.client.sendRequest('avalonia/preview/stop', { uri: this.uri });
+            void this.client.sendRequest('xamlpane/preview/stop', { uri: this.uri });
             this.document = document;
             this.host = undefined;
             this.panel.title = this.title();
@@ -160,7 +160,7 @@ export class PreviewPanel {
     /** Adds a control at a point of the preview: into the panel under it, after the element that was hit. */
     async place(type: string, x: number, y: number): Promise<string> {
         const result = await this.client.sendRequest<{ error?: string; message?: string; edit?: LspWorkspaceEdit; newOffset?: number }>(
-            'avalonia/preview/place', { uri: this.uri, x, y, type });
+            'xamlpane/preview/place', { uri: this.uri, x, y, type });
         if (!result || result.error || !result.edit) {
             const text = result?.error ?? 'It could not be placed.';
             void this.panel.webview.postMessage({ type: 'notice', text });
@@ -185,9 +185,9 @@ export class PreviewPanel {
             return;
         }
         const uri = this.uri;
-        await this.client.sendRequest('avalonia/preview/start', { uri, scale: this.scale, theme: this.theme, size: this.size, host: this.host });
+        await this.client.sendRequest('xamlpane/preview/start', { uri, scale: this.scale, theme: this.theme, size: this.size, host: this.host });
         // Which applications can host this document (more than one: the toolbar offers the choice).
-        const hosts = await this.client.sendRequest<HostItem[]>('avalonia/hosts', { uri });
+        const hosts = await this.client.sendRequest<HostItem[]>('xamlpane/hosts', { uri });
         if (uri === this.uri) {
             void this.panel.webview.postMessage({ type: 'hosts', items: hosts ?? [] });
         }
@@ -222,7 +222,7 @@ export class PreviewPanel {
                 this.theme = String(m.theme ?? this.theme);
                 this.size = (m.size as Size | null) ?? null;
                 this.devicePixelRatio = Number(m.devicePixelRatio) || this.devicePixelRatio;
-                await this.client.sendRequest('avalonia/preview/options', { uri: this.uri, scale: this.scale, theme: this.theme, size: this.size });
+                await this.client.sendRequest('xamlpane/preview/options', { uri: this.uri, scale: this.scale, theme: this.theme, size: this.size });
                 break;
             case 'host':
                 this.host = String(m.path);
@@ -242,16 +242,16 @@ export class PreviewPanel {
                 this.armed = undefined;
                 break;
             case 'build':
-                await this.client.sendRequest('avalonia/preview/build', { uri: this.uri });
+                await this.client.sendRequest('xamlpane/preview/build', { uri: this.uri });
                 break;
             case 'log':
                 this.client.outputChannel.show();
                 break;
             case 'input':
-                void this.client.sendRequest('avalonia/preview/input', { uri: this.uri, ...(m.event as object) });
+                void this.client.sendRequest('xamlpane/preview/input', { uri: this.uri, ...(m.event as object) });
                 break;
             case 'pick': {
-                const result = await this.client.sendRequest<PickResult | null>('avalonia/preview/pick', { uri: this.uri, x: m.x, y: m.y });
+                const result = await this.client.sendRequest<PickResult | null>('xamlpane/preview/pick', { uri: this.uri, x: m.x, y: m.y });
                 if (!result || result.error || result.line === undefined) {
                     void this.panel.webview.postMessage({ type: 'notice', text: result?.error ?? 'No element found.' });
                     void this.panel.webview.postMessage({ type: 'deselect' });
@@ -285,7 +285,7 @@ export class PreviewPanel {
      */
     async design(action: 'move' | 'resize', request: DesignRequest): Promise<string> {
         const result = await this.client.sendRequest<{ error?: string; message?: string; edit?: LspWorkspaceEdit; newOffset?: number }>(
-            `avalonia/preview/${action}`, { uri: this.uri, ...request });
+            `xamlpane/preview/${action}`, { uri: this.uri, ...request });
         if (!result || result.error || !result.edit) {
             const text = result?.error ?? 'It could not be changed.';
             void this.panel.webview.postMessage({ type: 'notice', text });
@@ -312,7 +312,7 @@ export class PreviewPanel {
         await nextFrame;
         let reselected = false;
         for (let attempt = 0; attempt < 6 && moved && request.expectX !== undefined && !reselected; attempt++) {
-            const pick = await this.client.sendRequest<PickResult | null>('avalonia/preview/pick', { uri: this.uri, x: request.expectX, y: request.expectY });
+            const pick = await this.client.sendRequest<PickResult | null>('xamlpane/preview/pick', { uri: this.uri, x: request.expectX, y: request.expectY });
             if (pick && !pick.error && pick.line === moved.line && (pick.character ?? 0) === moved.character) {
                 this.select(pick);
                 reselected = true;
@@ -393,7 +393,7 @@ function html(webview: vscode.Webview, theme: string, defaultZoom: string): stri
     <span id="notice"></span>
   </div>
   <div id="surface">
-    <div id="placeholder">Starting the Avalonia previewer…</div>
+    <div id="placeholder">Starting the previewer…</div>
     <div id="stage" hidden><canvas id="canvas"></canvas><div id="highlight" title="Drag to move, drag a handle to resize, Esc to deselect"><span></span><i class="e"></i><i class="s"></i><i class="se"></i></div><div id="ghost"></div></div>
   </div>
   <div id="error"></div>
@@ -503,7 +503,7 @@ function html(webview: vscode.Webview, theme: string, defaultZoom: string): stri
       }
       select.hidden = m.items.length < 2;
     } else if (m.type === 'set') {
-      // The toolbar, driven from outside (the avaloniavs.previewOptions command).
+      // The toolbar, driven from outside (the xamlpane.previewOptions command).
       if (m.theme !== undefined) { $('theme').value = m.theme; }
       if (m.size !== undefined) { setSize(Number(m.size), m.rotate); } else if (m.theme !== undefined) { sendOptions(); }
       if (m.zoom !== undefined) { setZoom(m.zoom); }
@@ -527,7 +527,7 @@ function html(webview: vscode.Webview, theme: string, defaultZoom: string): stri
       clearTimeout(noticeTimer);
       noticeTimer = setTimeout(() => $('notice').textContent = '', 6000);
     } else if (m.type === 'clear') {
-      logical = null; stage.hidden = true; placeholder.hidden = false; placeholder.textContent = 'Starting the Avalonia previewer…';
+      logical = null; stage.hidden = true; placeholder.hidden = false; placeholder.textContent = 'Starting the previewer…';
       $('error').style.display = 'none';
     }
   });

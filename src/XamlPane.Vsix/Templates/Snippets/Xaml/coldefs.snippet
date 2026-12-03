@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CodeSnippets xmlns="http://schemas.microsoft.com/VisualStudio/2005/CodeSnippet">
+  <CodeSnippet Format="1.0.0">
+    <Header>
+      <Title>Column definitions</Title>
+      <Shortcut>coldefs</Shortcut>
+      <Description>Grid.ColumnDefinitions with an Auto and a star column.</Description>
+      <Author>xamlpane</Author>
+      <SnippetTypes>
+        <SnippetType>Expansion</SnippetType>
+      </SnippetTypes>
+    </Header>
+    <Snippet>
+      <Declarations>
+        <Literal>
+          <ID>width</ID>
+          <ToolTip>Width of the first column</ToolTip>
+          <Default>Auto</Default>
+        </Literal>
+      </Declarations>
+      <Code Language="XML"><![CDATA[<Grid.ColumnDefinitions>
+  <ColumnDefinition Width="$width$" />
+  <ColumnDefinition Width="*" />$end$
+</Grid.ColumnDefinitions>]]></Code>
+    </Snippet>
+  </CodeSnippet>
+</CodeSnippets>

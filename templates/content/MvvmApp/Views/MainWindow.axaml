@@ -2,11 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:vm="using:AvaloniaMvvmTemplate.ViewModels"
+        xmlns:vm="using:XamlPaneMvvmTemplate.ViewModels"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        x:Class="AvaloniaMvvmTemplate.Views.MainWindow"
+        x:Class="XamlPaneMvvmTemplate.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="AvaloniaMvvmTemplate">
+        Title="XamlPaneMvvmTemplate">
   <Design.DataContext>
     <!-- Only used by the previewer; the real data context is set in App.axaml.cs. -->
     <vm:MainWindowViewModel />

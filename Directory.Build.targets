@@ -4,37 +4,37 @@
     Off unless a certificate is given. Every project under src\ then signs its compiled assembly before it is copied to
     the output folder, so the copies inside the VSIX (and the VS Code server folder) are signed too.
 
-      msbuild /restore /p:AvaloniaVsSignPfx=C:\certs\codesign.pfx /p:AvaloniaVsSignPfxPassword=...
-      msbuild /restore /p:AvaloniaVsSignThumbprint=<SHA-1 of a code signing certificate in CurrentUser\My>
+      msbuild /restore /p:XamlPaneSignPfx=C:\certs\codesign.pfx /p:XamlPaneSignPfxPassword=...
+      msbuild /restore /p:XamlPaneSignThumbprint=<SHA-1 of a code signing certificate in CurrentUser\My>
 
-      optional: /p:AvaloniaVsSignTimestampUrl=http://timestamp.digicert.com  /p:AvaloniaVsSignToolPath=...\signtool.exe
+      optional: /p:XamlPaneSignTimestampUrl=http://timestamp.digicert.com  /p:XamlPaneSignToolPath=...\signtool.exe
 
-    The .vsix itself is signed by AvaloniaVsSignVsix (AvaloniaVs.Vsix.csproj). VsixSignTool only accepts a PFX file, so
+    The .vsix itself is signed by XamlPaneSignVsix (XamlPane.Vsix.csproj). VsixSignTool only accepts a PFX file, so
     with a thumbprint alone the assemblies are signed but the .vsix is not.
   -->
   <PropertyGroup>
-    <AvaloniaVsSign Condition="'$(AvaloniaVsSignPfx)' != '' or '$(AvaloniaVsSignThumbprint)' != ''">true</AvaloniaVsSign>
-    <_AvaloniaVsSignProject Condition="'$(AvaloniaVsSign)' == 'true' and $(MSBuildProjectFullPath.Replace('/', '\').ToLowerInvariant().Contains('\src\'))">true</_AvaloniaVsSignProject>
-    <_AvaloniaVsCertArgs Condition="'$(AvaloniaVsSignPfx)' != ''">/f "$(AvaloniaVsSignPfx)"</_AvaloniaVsCertArgs>
-    <_AvaloniaVsCertArgs Condition="'$(AvaloniaVsSignPfx)' != '' and '$(AvaloniaVsSignPfxPassword)' != ''">$(_AvaloniaVsCertArgs) /p "$(AvaloniaVsSignPfxPassword)"</_AvaloniaVsCertArgs>
-    <_AvaloniaVsCertArgs Condition="'$(AvaloniaVsSignPfx)' == '' and '$(AvaloniaVsSignThumbprint)' != ''">/sha1 $(AvaloniaVsSignThumbprint)</_AvaloniaVsCertArgs>
-    <_AvaloniaVsTimestampArgs Condition="'$(AvaloniaVsSignTimestampUrl)' != ''">/tr "$(AvaloniaVsSignTimestampUrl)" /td SHA256</_AvaloniaVsTimestampArgs>
+    <XamlPaneSign Condition="'$(XamlPaneSignPfx)' != '' or '$(XamlPaneSignThumbprint)' != ''">true</XamlPaneSign>
+    <_XamlPaneSignProject Condition="'$(XamlPaneSign)' == 'true' and $(MSBuildProjectFullPath.Replace('/', '\').ToLowerInvariant().Contains('\src\'))">true</_XamlPaneSignProject>
+    <_XamlPaneCertArgs Condition="'$(XamlPaneSignPfx)' != ''">/f "$(XamlPaneSignPfx)"</_XamlPaneCertArgs>
+    <_XamlPaneCertArgs Condition="'$(XamlPaneSignPfx)' != '' and '$(XamlPaneSignPfxPassword)' != ''">$(_XamlPaneCertArgs) /p "$(XamlPaneSignPfxPassword)"</_XamlPaneCertArgs>
+    <_XamlPaneCertArgs Condition="'$(XamlPaneSignPfx)' == '' and '$(XamlPaneSignThumbprint)' != ''">/sha1 $(XamlPaneSignThumbprint)</_XamlPaneCertArgs>
+    <_XamlPaneTimestampArgs Condition="'$(XamlPaneSignTimestampUrl)' != ''">/tr "$(XamlPaneSignTimestampUrl)" /td SHA256</_XamlPaneTimestampArgs>
   </PropertyGroup>
 
-  <Target Name="AvaloniaVsFindSignTool" Condition="'$(_AvaloniaVsSignProject)' == 'true' and '$(AvaloniaVsSignToolPath)' == ''">
+  <Target Name="XamlPaneFindSignTool" Condition="'$(_XamlPaneSignProject)' == 'true' and '$(XamlPaneSignToolPath)' == ''">
     <ItemGroup>
-      <_AvaloniaVsSignToolCandidate Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.*\x64\signtool.exe" />
+      <_XamlPaneSignToolCandidate Include="$(MSBuildProgramFiles32)\Windows Kits\10\bin\10.*\x64\signtool.exe" />
     </ItemGroup>
     <PropertyGroup>
       <!-- Batching keeps the last match: the newest Windows SDK. -->
-      <AvaloniaVsSignToolPath>%(_AvaloniaVsSignToolCandidate.FullPath)</AvaloniaVsSignToolPath>
+      <XamlPaneSignToolPath>%(_XamlPaneSignToolCandidate.FullPath)</XamlPaneSignToolPath>
     </PropertyGroup>
-    <Error Condition="'$(AvaloniaVsSignToolPath)' == '' or !Exists('$(AvaloniaVsSignToolPath)')"
-           Text="signtool.exe was not found (install the Windows SDK or pass /p:AvaloniaVsSignToolPath=...)." />
+    <Error Condition="'$(XamlPaneSignToolPath)' == '' or !Exists('$(XamlPaneSignToolPath)')"
+           Text="signtool.exe was not found (install the Windows SDK or pass /p:XamlPaneSignToolPath=...)." />
   </Target>
 
-  <Target Name="AvaloniaVsSignAssembly" Condition="'$(_AvaloniaVsSignProject)' == 'true'"
-          AfterTargets="CoreCompile" BeforeTargets="CopyFilesToOutputDirectory" DependsOnTargets="AvaloniaVsFindSignTool">
-    <Exec EchoOff="true" Command="&quot;$(AvaloniaVsSignToolPath)&quot; sign /q $(_AvaloniaVsCertArgs) /fd SHA256 $(_AvaloniaVsTimestampArgs) &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" />
+  <Target Name="XamlPaneSignAssembly" Condition="'$(_XamlPaneSignProject)' == 'true'"
+          AfterTargets="CoreCompile" BeforeTargets="CopyFilesToOutputDirectory" DependsOnTargets="XamlPaneFindSignTool">
+    <Exec EchoOff="true" Command="&quot;$(XamlPaneSignToolPath)&quot; sign /q $(_XamlPaneCertArgs) /fd SHA256 $(_XamlPaneTimestampArgs) &quot;@(IntermediateAssembly->'%(FullPath)')&quot;" />
   </Target>
 </Project>

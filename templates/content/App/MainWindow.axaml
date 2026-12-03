@@ -3,7 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        x:Class="AvaloniaAppTemplate.MainWindow"
-        Title="AvaloniaAppTemplate">
-  <TextBlock Text="Welcome to Avalonia!" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        x:Class="XamlPaneAppTemplate.MainWindow"
+        Title="XamlPaneAppTemplate">
+  <TextBlock Text="Hello, world!" HorizontalAlignment="Center" VerticalAlignment="Center" />
 </Window>

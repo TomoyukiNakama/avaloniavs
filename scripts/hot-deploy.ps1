@@ -23,17 +23,17 @@ $hive = "$($instance.installationVersion.Split('.')[0]).0_$($instance.instanceId
 
 if (-not $NoBuild) {
     $msbuild = & $vswhere -latest -prerelease -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-    $output = & $msbuild "$root\src\AvaloniaVs.Vsix\AvaloniaVs.Vsix.csproj" /p:Configuration=Debug /v:minimal /nologo 2>&1
+    $output = & $msbuild "$root\src\XamlPane.Vsix\XamlPane.Vsix.csproj" /p:Configuration=Debug /v:minimal /nologo 2>&1
     if ($LASTEXITCODE -ne 0) { $output | Select-String 'error' | Select-Object -First 20; throw 'Build failed.' }
 }
 
-$installed = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\VisualStudio\$hive\Extensions" -Recurse -Filter AvaloniaVs.Vsix.dll -ErrorAction SilentlyContinue |
+$installed = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\VisualStudio\$hive\Extensions" -Recurse -Filter XamlPane.Vsix.dll -ErrorAction SilentlyContinue |
     Select-Object -First 1
 if (-not $installed) { throw "The extension is not installed in $hive; run deploy-exp.ps1 first." }
 $target = $installed.DirectoryName
-$bin = "$root\src\AvaloniaVs.Vsix\bin\Debug\net472"
+$bin = "$root\src\XamlPane.Vsix\bin\Debug\net472"
 $copied = 0
-foreach ($file in Get-ChildItem $bin -File | Where-Object { $_.Extension -in '.dll', '.pdb' -and (Test-Path (Join-Path $target $_.Name)) -or $_.Name -like 'AvaloniaVs.*' -and $_.Extension -in '.dll', '.pdb' }) {
+foreach ($file in Get-ChildItem $bin -File | Where-Object { $_.Extension -in '.dll', '.pdb' -and (Test-Path (Join-Path $target $_.Name)) -or $_.Name -like 'XamlPane.*' -and $_.Extension -in '.dll', '.pdb' }) {
     Copy-Item $file.FullName (Join-Path $target $file.Name) -Force
     $copied++
 }
